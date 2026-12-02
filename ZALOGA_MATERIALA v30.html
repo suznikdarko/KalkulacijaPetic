@@ -796,8 +796,10 @@ input[readonly],input:disabled,select:disabled,textarea:disabled{
 <script>
 /* ===== V30: skupno shranjevanje =====
    Strežnik ob nalaganju strani nastavi window.__SHARED_MODE__ in window.__SHARED_STORAGE__.
-   Če je HTML odprt neposredno brez strežnika, se uporabi localStorage kot rezervni način.
+   Če je HTML odprt prek file:///, poskusi povezavo z lokalnim strežnikom na 127.0.0.1:8095;
+   če ta ne teče, se uporabi localStorage kot rezervni način.
 */
+const SHARED_API_BASE=(window.location && window.location.protocol==='file:') ? 'http://127.0.0.1:8095' : '';
 const SharedStorage={
   getItem(key){
     if(window.__SHARED_MODE__ && window.__SHARED_STORAGE__){
@@ -810,11 +812,12 @@ const SharedStorage={
     if(window.__SHARED_MODE__){
       window.__SHARED_STORAGE__=window.__SHARED_STORAGE__||{};
       window.__SHARED_STORAGE__[key]=text;
-      fetch('/api/store/'+encodeURIComponent(key),{
+      fetch(SHARED_API_BASE+'/api/store/'+encodeURIComponent(key),{
         method:'PUT',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({value:text})
-      }).then(r=>{if(!r.ok) throw new Error('Shranjevanje ni uspelo');})
+      }).then(r=>{if(!r.ok) throw new Error('Shranjevanje ni uspelo'); return r.json();})
+        .then(d=>{if(d && typeof d.mtime==='number') window.__SHARED_STORAGE_MTIME__=d.mtime;})
         .catch(err=>{
           console.error(err);
           const el=document.getElementById('statusTop');
@@ -827,7 +830,10 @@ const SharedStorage={
   removeItem(key){
     if(window.__SHARED_MODE__){
       if(window.__SHARED_STORAGE__) delete window.__SHARED_STORAGE__[key];
-      fetch('/api/store/'+encodeURIComponent(key),{method:'DELETE'}).catch(console.error);
+      fetch(SHARED_API_BASE+'/api/store/'+encodeURIComponent(key),{method:'DELETE'})
+        .then(r=>r.ok?r.json():null)
+        .then(d=>{if(d && typeof d.mtime==='number') window.__SHARED_STORAGE_MTIME__=d.mtime;})
+        .catch(console.error);
       return;
     }
     localStorage.removeItem(key);
@@ -1260,9 +1266,73 @@ function broadcastTrenutnaZaloga(targetWin){
   }catch(e){}
 }
 
+let _lastSharedSyncTs = 0;
+let _sharedSyncInFlight = false;
+const _canTrySharedSync = !!(window.__SHARED_MODE__ || (window.location && window.location.protocol === 'file:'));
+async function syncSharedStorage(force){
+  if((!window.__SHARED_MODE__ && !_canTrySharedSync) || _sharedSyncInFlight) return false;
+  const now = Date.now();
+  if(!force && (now - _lastSharedSyncTs) < 3000) return false;
+  _sharedSyncInFlight = true;
+  try{
+    const resp = await fetch(SHARED_API_BASE + '/api/store', { cache: 'no-store' });
+    if(!resp.ok) return false;
+    const data = await resp.json();
+    _lastSharedSyncTs = Date.now();
+    if(data && data.status === 'ok' && data.store){
+      const wasShared = !!window.__SHARED_MODE__;
+      window.__SHARED_MODE__ = true;
+      if(!wasShared || force || data.mtime !== window.__SHARED_STORAGE_MTIME__){
+        window.__SHARED_STORAGE__ = data.store;
+        window.__SHARED_STORAGE_MTIME__ = data.mtime;
+        state = loadState();
+        yearState = loadYearState();
+        if(typeof loadInventoryState === 'function') inventoryState = loadInventoryState();
+        try{
+          const customArr = JSON.parse(SharedStorage.getItem('zaloga_custom_materials_v1') || '[]');
+          let addedMat = false;
+          for(const m of customArr){
+            const code = String(m.code);
+            if(!matMap.has(code)){
+              SEED.materials.push(m);
+              matMap.set(code, m);
+              addedMat = true;
+            }
+          }
+          if(addedMat){
+            const dl = document.getElementById('materialsList');
+            if(dl) dl.innerHTML = SEED.materials.map(m=>`<option value="${m.code}">${m.name} – ${materialDimensions(m)} / ${m.gsm}</option>`).join('');
+          }
+        }catch(e){}
+        renderAll();
+        if(typeof renderInventory === 'function') renderInventory();
+        return true;
+      }
+    }
+  }catch(e){
+  }finally{
+    _sharedSyncInFlight = false;
+  }
+  return false;
+}
+
+if(_canTrySharedSync){
+  if(!window.__SHARED_MODE__){
+    window.addEventListener('DOMContentLoaded', ()=>syncSharedStorage(true));
+  }
+  setInterval(()=>syncSharedStorage(false), 15000);
+  document.addEventListener('visibilitychange', ()=>{
+    if(!document.hidden) syncSharedStorage(false);
+  });
+}
+
 window.addEventListener('message', function(e){
   if(e && e.data && e.data.type === 'REQUEST_ZALOGA_STOCK'){
-    broadcastTrenutnaZaloga(e.source);
+    if(_canTrySharedSync){
+      syncSharedStorage(false).finally(()=>broadcastTrenutnaZaloga(e.source));
+    } else {
+      broadcastTrenutnaZaloga(e.source);
+    }
   }
 });
 function csvDownload(name,rows){

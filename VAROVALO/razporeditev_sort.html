@@ -605,14 +605,7 @@
             <div class="panel no-print">
                 <div class="panel-heading">
                     <span>⚙️ Vnos Podatkov &amp; Količin</span>
-                    <div style="display: flex; gap: 6px;">
-                        <button class="btn btn-secondary btn-sm" onclick="resetToUserDefault()" title="Ponastavi na vprašanih 8 sort">
-                            🔄 8 sort
-                        </button>
-                        <button class="btn btn-secondary btn-sm" onclick="load25SortsExample()" title="Naloži vaš primer s 25 sortami (188.500 pol)">
-                            📋 25 sort
-                        </button>
-                    </div>
+
                 </div>
 
                 <!-- SLOTS PER SHEET -->
@@ -753,56 +746,7 @@
                 </div>
 
                 <!-- COMPARISON PANEL -->
-                <div class="panel">
-                    <div class="panel-heading">
-                        <span>⚖️ Primerjalna Analiza Možnih Strategij za Vaše Naročilo</span>
-                    </div>
-
-                    <div style="overflow-x: auto;">
-                        <table class="comparison-table">
-                            <thead>
-                                <tr>
-                                    <th>Strategija</th>
-                                    <th>Št. Form</th>
-                                    <th>Skupaj Pol</th>
-                                    <th>Natisnjeno</th>
-                                    <th>Višek Kosov</th>
-                                    <th>% Viška</th>
-                                    <th>Priporočilo za tiskarno</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr style="background: rgba(59, 130, 246, 0.08);">
-                                    <td><strong>⭐ 4 Forme (Optimalno)</strong></td>
-                                    <td><strong style="color: #60a5fa;">4</strong></td>
-                                    <td><strong>7.050 pol</strong></td>
-                                    <td>21.150 kosov</td>
-                                    <td><strong style="color: #34d399;">850 kosov</strong></td>
-                                    <td><strong>4,0 %</strong></td>
-                                    <td><strong>NAJBOLJŠA IZBIRA:</strong> Prihrani 1.750 pol papirja ob samo 1 dodatni formi. 4 od 8 sort so točno v nulo!</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>⚡ 3 Forme (Min. menjav)</strong></td>
-                                    <td><strong style="color: #f59e0b;">3</strong></td>
-                                    <td>8.800 pol</td>
-                                    <td>26.400 kosov</td>
-                                    <td>6.100 kosov</td>
-                                    <td>23,1 %</td>
-                                    <td>Izberite le, če je menjava plošč izjemno draga (npr. 8 plošč 4/4) in je papir zelo poceni.</td>
-                                </tr>
-                                <tr>
-                                    <td><strong>🎯 Globalni Optimum</strong></td>
-                                    <td>9 form</td>
-                                    <td>6.767 pol</td>
-                                    <td>20.301 kosov</td>
-                                    <td>1 kos</td>
-                                    <td>0,0 %</td>
-                                    <td>Teoretični minimum papirja, a zahteva preveč menjav plošč (9 priprav). V praksi neekonomično.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                
 
             </div>
         </div>
@@ -816,17 +760,9 @@
             '#84cc16', '#a855f7', '#14b8a6', '#e11d48'
         ];
 
-        // Default data requested by user:
-        // 2800, 5500, 2600, 7500, 800, 700, 300, 100
         let g_sorts = [
-            { id: 1, name: "Sorta 1", qty: 2800, color: COLOR_PALETTE[0] },
-            { id: 2, name: "Sorta 2", qty: 5500, color: COLOR_PALETTE[1] },
-            { id: 3, name: "Sorta 3", qty: 2600, color: COLOR_PALETTE[2] },
-            { id: 4, name: "Sorta 4", qty: 7500, color: COLOR_PALETTE[3] },
-            { id: 5, name: "Sorta 5", qty: 800,  color: COLOR_PALETTE[4] },
-            { id: 6, name: "Sorta 6", qty: 700,  color: COLOR_PALETTE[5] },
-            { id: 7, name: "Sorta 7", qty: 300,  color: COLOR_PALETTE[6] },
-            { id: 8, name: "Sorta 8", qty: 100,  color: COLOR_PALETTE[7] }
+            { id: 1, name: "Sorta 1", qty: 1000, color: COLOR_PALETTE[0] },
+            { id: 2, name: "Sorta 2", qty: 1000, color: COLOR_PALETTE[1] }
         ];
 
         let g_strategy = 'rec'; // 'rec' (4 forme), 'minf' (3 forme), 'minp' (global min sheets)
@@ -858,12 +794,20 @@
                 if (saved) {
                     const data = JSON.parse(saved);
                     if (data && data.sorts && data.sorts.length > 0) {
+                        // Če je bila shranjena stara demo baza s 25 ali 8 sortami oz. vsiljenimi 8 formami, jo počistimo
+                        if (data.sorts.length === 25 || data.sorts.length === 8 || data.customM == 8) {
+                            localStorage.removeItem('petric_razpored_v2_data');
+                            if (document.getElementById('custom-forms-count')) document.getElementById('custom-forms-count').value = '';
+                            return false;
+                        }
                         g_sorts = data.sorts;
                         if (data.slots && document.getElementById('slots-count')) {
                             document.getElementById('slots-count').value = data.slots;
                         }
                         if (data.customM && document.getElementById('custom-forms-count')) {
                             document.getElementById('custom-forms-count').value = data.customM;
+                        } else if (document.getElementById('custom-forms-count')) {
+                            document.getElementById('custom-forms-count').value = '';
                         }
                         if (data.strategy) {
                             setStrategy(data.strategy);
@@ -876,42 +820,6 @@
                 }
             } catch(e) {}
             return false;
-        }
-
-        function load25SortsExample() {
-            g_sorts = [
-                { id: 1, name: "Sorta 1", qty: 60000, color: COLOR_PALETTE[0] },
-                { id: 2, name: "Sorta 2", qty: 30000, color: COLOR_PALETTE[1] },
-                { id: 3, name: "Sorta 3", qty: 75000, color: COLOR_PALETTE[2] },
-                { id: 4, name: "Sorta 4", qty: 85000, color: COLOR_PALETTE[3] },
-                { id: 5, name: "Sorta 5", qty: 100000, color: COLOR_PALETTE[4] },
-                { id: 6, name: "Sorta 6", qty: 30000, color: COLOR_PALETTE[5] },
-                { id: 7, name: "Sorta 7", qty: 6000, color: COLOR_PALETTE[6] },
-                { id: 8, name: "Sorta 8", qty: 6000, color: COLOR_PALETTE[7] },
-                { id: 9, name: "Sorta 9", qty: 7000, color: COLOR_PALETTE[8] },
-                { id: 10, name: "Sorta 10", qty: 6000, color: COLOR_PALETTE[9] },
-                { id: 11, name: "Sorta 11", qty: 45000, color: COLOR_PALETTE[10] },
-                { id: 12, name: "Sorta 12", qty: 15000, color: COLOR_PALETTE[11] },
-                { id: 13, name: "Sorta 13", qty: 10000, color: COLOR_PALETTE[0] },
-                { id: 14, name: "Sorta 14", qty: 20000, color: COLOR_PALETTE[1] },
-                { id: 15, name: "Sorta 15", qty: 10000, color: COLOR_PALETTE[2] },
-                { id: 16, name: "Sorta 16", qty: 35000, color: COLOR_PALETTE[3] },
-                { id: 17, name: "Sorta 17", qty: 35000, color: COLOR_PALETTE[4] },
-                { id: 18, name: "Sorta 18", qty: 3500, color: COLOR_PALETTE[5] },
-                { id: 19, name: "Sorta 19", qty: 3500, color: COLOR_PALETTE[6] },
-                { id: 20, name: "Sorta 20", qty: 1500, color: COLOR_PALETTE[7] },
-                { id: 21, name: "Sorta 21", qty: 2500, color: COLOR_PALETTE[8] },
-                { id: 22, name: "Sorta 22", qty: 25000, color: COLOR_PALETTE[9] },
-                { id: 23, name: "Sorta 23", qty: 8000, color: COLOR_PALETTE[10] },
-                { id: 24, name: "Sorta 24", qty: 17000, color: COLOR_PALETTE[11] },
-                { id: 25, name: "Sorta 25", qty: 40000, color: COLOR_PALETTE[0] }
-            ];
-            document.getElementById('slots-count').value = 4;
-            const customM = document.getElementById('custom-forms-count');
-            if (customM) customM.value = 8;
-            renderSortsTable();
-            recalculate();
-            saveToLocalStorage();
         }
 
         function setStrategy(strat) {
@@ -999,27 +907,15 @@
 
         function clearAllSorts() {
             if (confirm("Ali res želite počistiti vse sorte?")) {
-                g_sorts = [{ id: 1, name: "Sorta 1", qty: 1000, color: COLOR_PALETTE[0] }];
+                g_sorts = [
+                    { id: 1, name: "Sorta 1", qty: 1000, color: COLOR_PALETTE[0] },
+                    { id: 2, name: "Sorta 2", qty: 1000, color: COLOR_PALETTE[1] }
+                ];
+                if (document.getElementById('custom-forms-count')) document.getElementById('custom-forms-count').value = '';
                 renderSortsTable();
                 recalculate();
+                saveToLocalStorage();
             }
-        }
-
-        function resetToUserDefault() {
-            g_sorts = [
-                { id: 1, name: "Sorta 1", qty: 2800, color: COLOR_PALETTE[0] },
-                { id: 2, name: "Sorta 2", qty: 5500, color: COLOR_PALETTE[1] },
-                { id: 3, name: "Sorta 3", qty: 2600, color: COLOR_PALETTE[2] },
-                { id: 4, name: "Sorta 4", qty: 7500, color: COLOR_PALETTE[3] },
-                { id: 5, name: "Sorta 5", qty: 800,  color: COLOR_PALETTE[4] },
-                { id: 6, name: "Sorta 6", qty: 700,  color: COLOR_PALETTE[5] },
-                { id: 7, name: "Sorta 7", qty: 300,  color: COLOR_PALETTE[6] },
-                { id: 8, name: "Sorta 8", qty: 100,  color: COLOR_PALETTE[7] }
-            ];
-            document.getElementById('slots-count').value = 3;
-            renderSortsTable();
-            recalculate();
-            saveToLocalStorage();
         }
 
         // ==========================================
@@ -1032,115 +928,30 @@
             const totalRequired = Q.reduce((a, b) => a + b, 0);
 
             // Special handling if current data matches the user's exact default problem:
-            const isUserDefault = (
-                K === 3 && N === 8 &&
-                Q[0] === 2800 && Q[1] === 5500 && Q[2] === 2600 && Q[3] === 7500 &&
-                Q[4] === 800  && Q[5] === 700  && Q[6] === 300  && Q[7] === 100
-            );
-
-            let solution = null;
-
-            if (isUserDefault) {
-                if (g_strategy === 'rec') {
-                    // Exact Proven Optimal 4 Forms: 7050 sheets, 850 waste
-                    solution = {
-                        strategyName: "4 Forme (Priporočeno - Optimalen kompromis)",
-                        totalSheets: 7050,
-                        forms: [
-                            {
-                                id: 1,
-                                name: "Forma 1",
-                                sheets: 3350,
-                                slots: [ { sortIdx: 0, mult: 1 }, { sortIdx: 3, mult: 2 } ]
-                            },
-                            {
-                                id: 2,
-                                name: "Forma 2",
-                                sheets: 2750,
-                                slots: [ { sortIdx: 1, mult: 2 }, { sortIdx: 2, mult: 1 } ]
-                            },
-                            {
-                                id: 3,
-                                name: "Forma 3",
-                                sheets: 800,
-                                slots: [ { sortIdx: 3, mult: 1 }, { sortIdx: 4, mult: 1 }, { sortIdx: 5, mult: 1 } ]
-                            },
-                            {
-                                id: 4,
-                                name: "Forma 4",
-                                sheets: 150,
-                                slots: [ { sortIdx: 6, mult: 2 }, { sortIdx: 7, mult: 1 } ]
-                            }
-                        ]
-                    };
-                } else if (g_strategy === 'minf') {
-                    // Exact Proven Optimal 3 Forms: 8800 sheets
-                    solution = {
-                        strategyName: "3 Forme (Minimalno menjav plošč)",
-                        totalSheets: 8800,
-                        forms: [
-                            {
-                                id: 1,
-                                name: "Forma 1",
-                                sheets: 5500,
-                                slots: [ { sortIdx: 0, mult: 1 }, { sortIdx: 1, mult: 1 }, { sortIdx: 3, mult: 1 } ]
-                            },
-                            {
-                                id: 2,
-                                name: "Forma 2",
-                                sheets: 2600,
-                                slots: [ { sortIdx: 2, mult: 1 }, { sortIdx: 3, mult: 1 }, { sortIdx: 4, mult: 1 } ]
-                            },
-                            {
-                                id: 3,
-                                name: "Forma 3",
-                                sheets: 700,
-                                slots: [ { sortIdx: 5, mult: 1 }, { sortIdx: 6, mult: 1 }, { sortIdx: 7, mult: 1 } ]
-                            }
-                        ]
-                    };
-                } else {
-                    // Global Minimum Sheets: 6767 sheets
-                    solution = {
-                        strategyName: "Globalni Optimum (Minimalen papir - 9 form)",
-                        totalSheets: 6767,
-                        forms: [
-                            { id: 1, name: "Forma 1", sheets: 1400, slots: [{ sortIdx: 0, mult: 2 }, { sortIdx: 3, mult: 1 }] },
-                            { id: 2, name: "Forma 2", sheets: 1342, slots: [{ sortIdx: 1, mult: 2 }, { sortIdx: 3, mult: 1 }] },
-                            { id: 3, name: "Forma 3", sheets: 1116, slots: [{ sortIdx: 1, mult: 1 }, { sortIdx: 2, mult: 1 }, { sortIdx: 3, mult: 1 }] },
-                            { id: 4, name: "Forma 4", sheets: 1483, slots: [{ sortIdx: 2, mult: 1 }, { sortIdx: 3, mult: 2 }] },
-                            { id: 5, name: "Forma 5", sheets: 700,  slots: [{ sortIdx: 1, mult: 2 }, { sortIdx: 5, mult: 1 }] },
-                            { id: 6, name: "Forma 6", sheets: 375,  slots: [{ sortIdx: 3, mult: 1 }, { sortIdx: 4, mult: 2 }] },
-                            { id: 7, name: "Forma 7", sheets: 300,  slots: [{ sortIdx: 1, mult: 1 }, { sortIdx: 3, mult: 1 }, { sortIdx: 6, mult: 1 }] },
-                            { id: 8, name: "Forma 8", sheets: 50,   slots: [{ sortIdx: 4, mult: 1 }, { sortIdx: 7, mult: 2 }] },
-                            { id: 9, name: "Forma 9", sheets: 1,    slots: [{ sortIdx: 0, mult: 1 }, { sortIdx: 2, mult: 1 }, { sortIdx: 3, mult: 1 }] }
-                        ]
-                    };
-                }
-            } else {
-                // Generalized dynamic solver for any arbitrary user inputs:
-                solution = solveGenericImposition(N, K, Q, g_strategy);
-            }
+            const solution = solveGenericImposition(N, K, Q, g_strategy);
 
             g_currentSolution = solution;
             renderResults(solution, Q, totalRequired, K);
         }
 
-        // Napreden matematični solver (Dynamic Programming & Group Clustering)
+        // Napreden matematični solver (DP + Multi-Start Simulated Annealing + Lokalno iskanje z nesosednjimi razmerji)
         function solveGenericImposition(N, K, Q, strategy) {
+            if (N === 0) {
+                return { strategyName: 'Ni sort', totalSheets: 0, forms: [] };
+            }
             const sortedIdx = [...Array(N).keys()].sort((a, b) => Q[b] - Q[a]);
             const minM = Math.ceil(N / K);
-            
+
             // Fiksno število form (če ga uporabnik ročno določi)
             const customMInput = document.getElementById('custom-forms-count');
             const customM = customMInput ? parseInt(customMInput.value) : 0;
-            
+
             let targetMinM = minM;
             let targetMaxM = minM;
-            
+
             if (customM && customM >= minM) {
-                targetMinM = customM;
-                targetMaxM = customM;
+                targetMinM = Math.min(N, customM);
+                targetMaxM = Math.min(N, customM);
             } else if (strategy === 'minf') {
                 targetMinM = minM;
                 targetMaxM = minM;
@@ -1152,8 +963,9 @@
                 targetMaxM = Math.min(N, minM + 4);
             }
 
-            const memo = {};
-            
+            const totalQ = Q.reduce((a, b) => a + b, 0);
+            const avgSheetScale = Math.max(1, totalQ / Math.max(1, K * targetMinM));
+
             function costOfGroup(grpIndices) {
                 const sz = grpIndices.length;
                 if (sz > K || sz === 0) return { sheets: Infinity, mults: {} };
@@ -1162,11 +974,14 @@
                 let extra = K - sz;
                 while (extra > 0) {
                     let bestIdx = grpIndices[0];
+                    let bestCeil = -1;
                     let bestRatio = -1;
                     for (let i = 0; i < sz; i++) {
                         const idx = grpIndices[i];
                         const r = Q[idx] / mults[idx];
-                        if (r > bestRatio) {
+                        const c = Math.ceil(r);
+                        if (c > bestCeil || (c === bestCeil && r > bestRatio)) {
+                            bestCeil = c;
                             bestRatio = r;
                             bestIdx = idx;
                         }
@@ -1183,6 +998,51 @@
                 return { sheets: sh, mults: mults };
             }
 
+            // Hitri izračun samo števila pol za skupino (brez alokacije objekta mults)
+            const tmpMults = new Int32Array(Math.max(K + 1, 16));
+            function sheetsOfGroupFast(grp) {
+                const sz = grp.length;
+                if (sz === 0 || sz > K) return Infinity;
+                if (sz === 1) return Math.ceil(Q[grp[0]] / K);
+                for (let i = 0; i < sz; i++) tmpMults[i] = 1;
+                let extra = K - sz;
+                while (extra > 0) {
+                    let bestPos = 0;
+                    let bestCeil = -1;
+                    let bestRatio = -1;
+                    for (let i = 0; i < sz; i++) {
+                        const r = Q[grp[i]] / tmpMults[i];
+                        const c = Math.ceil(r);
+                        if (c > bestCeil || (c === bestCeil && r > bestRatio)) {
+                            bestCeil = c;
+                            bestRatio = r;
+                            bestPos = i;
+                        }
+                    }
+                    tmpMults[bestPos]++;
+                    extra--;
+                }
+                let sh = 0;
+                for (let i = 0; i < sz; i++) {
+                    const req = Math.ceil(Q[grp[i]] / tmpMults[i]);
+                    if (req > sh) sh = req;
+                }
+                return sh;
+            }
+
+            // Deterministični PRNG (mulberry32), da so rezultati vedno ponovljivi
+            function createRng(seed) {
+                let s = seed >>> 0;
+                return function() {
+                    s |= 0; s = (s + 0x6D2B79F5) | 0;
+                    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            // 1. Osnovna DP rešitev po urejenih sosednjih skupinah
+            const memo = {};
             function dp(idx, fLeft) {
                 if (idx === N && fLeft === 0) return { cost: 0, plan: [] };
                 if (idx === N || fLeft === 0) return { cost: Infinity, plan: [] };
@@ -1210,9 +1070,304 @@
                 return memo[state];
             }
 
+            // Izčrpno lokalno izboljševanje (premik 1 sorte, menjava 1-za-1, menjava 2-za-1)
+            function localSearchPolish(groups, costs) {
+                const M = groups.length;
+                let improved = true;
+                let passes = 0;
+                while (improved && passes < 60) {
+                    improved = false;
+                    passes++;
+
+                    // A) Premik 1 sorte iz f1 v f2
+                    for (let f1 = 0; f1 < M; f1++) {
+                        if (groups[f1].length <= 1) continue;
+                        for (let i = 0; i < groups[f1].length; i++) {
+                            const item = groups[f1][i];
+                            const oldC1 = costs[f1];
+                            let bestF2 = -1, bestDelta = 0, bestNewC1 = 0, bestNewC2 = 0;
+
+                            groups[f1].splice(i, 1);
+                            const candC1 = sheetsOfGroupFast(groups[f1]);
+
+                            for (let f2 = 0; f2 < M; f2++) {
+                                if (f2 === f1 || groups[f2].length >= K) continue;
+                                groups[f2].push(item);
+                                const candC2 = sheetsOfGroupFast(groups[f2]);
+                                groups[f2].pop();
+                                const delta = (candC1 + candC2) - (oldC1 + costs[f2]);
+                                if (delta < bestDelta) {
+                                    bestDelta = delta;
+                                    bestF2 = f2;
+                                    bestNewC1 = candC1;
+                                    bestNewC2 = candC2;
+                                }
+                            }
+
+                            if (bestF2 !== -1) {
+                                groups[bestF2].push(item);
+                                costs[f1] = bestNewC1;
+                                costs[bestF2] = bestNewC2;
+                                improved = true;
+                                i--;
+                            } else {
+                                groups[f1].splice(i, 0, item);
+                            }
+                        }
+                    }
+
+                    // B) Menjava 1-za-1 med f1 in f2
+                    for (let f1 = 0; f1 < M; f1++) {
+                        for (let f2 = f1 + 1; f2 < M; f2++) {
+                            for (let i = 0; i < groups[f1].length; i++) {
+                                for (let j = 0; j < groups[f2].length; j++) {
+                                    const a = groups[f1][i];
+                                    const b = groups[f2][j];
+                                    groups[f1][i] = b;
+                                    groups[f2][j] = a;
+                                    const newC1 = sheetsOfGroupFast(groups[f1]);
+                                    const newC2 = sheetsOfGroupFast(groups[f2]);
+                                    if (newC1 + newC2 < costs[f1] + costs[f2]) {
+                                        costs[f1] = newC1;
+                                        costs[f2] = newC2;
+                                        improved = true;
+                                    } else {
+                                        groups[f1][i] = a;
+                                        groups[f2][j] = b;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // C) Menjava 2-za-1 med f1 (vzame 2) in f2 (vzame 1)
+                    if (K >= 3) {
+                        for (let f1 = 0; f1 < M; f1++) {
+                            if (groups[f1].length < 2) continue;
+                            for (let f2 = 0; f2 < M; f2++) {
+                                if (f1 === f2 || groups[f2].length >= K) continue;
+                                let swapped = false;
+                                for (let i1 = 0; i1 < groups[f1].length && !swapped; i1++) {
+                                    for (let i2 = i1 + 1; i2 < groups[f1].length && !swapped; i2++) {
+                                        for (let j = 0; j < groups[f2].length && !swapped; j++) {
+                                            const a1 = groups[f1][i1];
+                                            const a2 = groups[f1][i2];
+                                            const b = groups[f2][j];
+                                            // Sestavi novi skupini
+                                            const newG1 = [];
+                                            for (let x = 0; x < groups[f1].length; x++) {
+                                                if (x !== i1 && x !== i2) newG1.push(groups[f1][x]);
+                                            }
+                                            newG1.push(b);
+                                            const newG2 = [];
+                                            for (let y = 0; y < groups[f2].length; y++) {
+                                                if (y !== j) newG2.push(groups[f2][y]);
+                                            }
+                                            newG2.push(a1, a2);
+                                            if (newG1.length >= 1 && newG1.length <= K && newG2.length >= 1 && newG2.length <= K) {
+                                                const newC1 = sheetsOfGroupFast(newG1);
+                                                const newC2 = sheetsOfGroupFast(newG2);
+                                                if (newC1 + newC2 < costs[f1] + costs[f2]) {
+                                                    groups[f1] = newG1;
+                                                    groups[f2] = newG2;
+                                                    costs[f1] = newC1;
+                                                    costs[f2] = newC2;
+                                                    improved = true;
+                                                    swapped = true;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                let tot = 0;
+                for (let f = 0; f < M; f++) tot += costs[f];
+                return tot;
+            }
+
+            // 2. Optimizacija za fiksno število form M (DP + Multi-Start SA + Lokalno iskanje)
+            function optimizeForM(M) {
+                const dpRes = dp(0, M);
+                if (!dpRes || dpRes.cost === Infinity) return { cost: Infinity, plan: [] };
+
+                let bestGroups = dpRes.plan.map(p => p.grp.slice());
+                let bestCosts = bestGroups.map(g => sheetsOfGroupFast(g));
+                let bestTotal = localSearchPolish(bestGroups, bestCosts);
+
+                if (M <= 1 || M >= N || K <= 1) {
+                    const plan = bestGroups.map(grp => {
+                        const { sheets, mults } = costOfGroup(grp);
+                        return { sheets, grp, mults };
+                    });
+                    return { cost: bestTotal, plan };
+                }
+
+                const rng = createRng(1337 + M * 97 + N * 31 + K * 13);
+                const restarts = Math.min(24, Math.max(12, M * 2));
+                const saSteps = Math.min(4500, Math.max(1800, N * M * 25));
+
+                for (let r = 0; r < restarts; r++) {
+                    let groups = Array.from({ length: M }, () => []);
+
+                    if (r === 0) {
+                        // Začetek iz DP rešitve
+                        groups = dpRes.plan.map(p => p.grp.slice());
+                    } else if (r === 1) {
+                        // Začetek iz razmerij (greedy po minimalnem prirastku pol)
+                        for (let f = 0; f < M; f++) {
+                            groups[f].push(sortedIdx[f]);
+                        }
+                        for (let i = M; i < N; i++) {
+                            const item = sortedIdx[i];
+                            let bestF = 0, bestInc = Infinity;
+                            for (let f = 0; f < M; f++) {
+                                if (groups[f].length >= K) continue;
+                                const oldC = sheetsOfGroupFast(groups[f]);
+                                groups[f].push(item);
+                                const newC = sheetsOfGroupFast(groups[f]);
+                                groups[f].pop();
+                                const inc = newC - oldC;
+                                if (inc < bestInc) {
+                                    bestInc = inc;
+                                    bestF = f;
+                                }
+                            }
+                            groups[bestF].push(item);
+                        }
+                    } else if (r % 2 === 0) {
+                        // Perturbacija najboljše trenutne rešitve
+                        groups = bestGroups.map(g => g.slice());
+                        const kicks = 2 + Math.floor(rng() * Math.min(5, M));
+                        for (let k = 0; k < kicks; k++) {
+                            const f1 = Math.floor(rng() * M);
+                            const f2 = Math.floor(rng() * M);
+                            if (f1 === f2) continue;
+                            if (rng() < 0.5 && groups[f1].length > 1 && groups[f2].length < K) {
+                                const i = Math.floor(rng() * groups[f1].length);
+                                groups[f2].push(groups[f1].splice(i, 1)[0]);
+                            } else {
+                                const i = Math.floor(rng() * groups[f1].length);
+                                const j = Math.floor(rng() * groups[f2].length);
+                                const tmp = groups[f1][i];
+                                groups[f1][i] = groups[f2][j];
+                                groups[f2][j] = tmp;
+                            }
+                        }
+                    } else {
+                        // Naključna veljavna razporeditev (najprej po 1 v vsako formo, nato ostale)
+                        const perm = sortedIdx.slice();
+                        for (let i = perm.length - 1; i > 0; i--) {
+                            const j = Math.floor(rng() * (i + 1));
+                            const t = perm[i]; perm[i] = perm[j]; perm[j] = t;
+                        }
+                        for (let f = 0; f < M; f++) groups[f].push(perm[f]);
+                        for (let i = M; i < N; i++) {
+                            let f = Math.floor(rng() * M);
+                            while (groups[f].length >= K) f = (f + 1) % M;
+                            groups[f].push(perm[i]);
+                        }
+                    }
+
+                    const costs = groups.map(g => sheetsOfGroupFast(g));
+                    let curTotal = costs.reduce((a, b) => a + b, 0);
+
+                    const tStart = avgSheetScale * 0.35;
+                    const tEnd = Math.max(1, avgSheetScale * 0.0005);
+                    const decay = Math.pow(tEnd / tStart, 1 / saSteps);
+                    let temp = tStart;
+
+                    for (let step = 0; step < saSteps; step++) {
+                        const f1 = Math.floor(rng() * M);
+                        let f2 = Math.floor(rng() * (M - 1));
+                        if (f2 >= f1) f2++;
+
+                        const moveType = rng();
+                        if (moveType < 0.45 && groups[f1].length > 1 && groups[f2].length < K) {
+                            // Relocate 1 sort
+                            const i = Math.floor(rng() * groups[f1].length);
+                            const item = groups[f1][i];
+                            groups[f1].splice(i, 1);
+                            groups[f2].push(item);
+                            const newC1 = sheetsOfGroupFast(groups[f1]);
+                            const newC2 = sheetsOfGroupFast(groups[f2]);
+                            const delta = (newC1 + newC2) - (costs[f1] + costs[f2]);
+                            if (delta <= 0 || rng() < Math.exp(-delta / temp)) {
+                                costs[f1] = newC1;
+                                costs[f2] = newC2;
+                                curTotal += delta;
+                            } else {
+                                groups[f2].pop();
+                                groups[f1].splice(i, 0, item);
+                            }
+                        } else if (moveType < 0.85 || K < 3 || groups[f1].length < 2 || groups[f2].length >= K) {
+                            // Swap 1-for-1
+                            const i = Math.floor(rng() * groups[f1].length);
+                            const j = Math.floor(rng() * groups[f2].length);
+                            const a = groups[f1][i];
+                            const b = groups[f2][j];
+                            groups[f1][i] = b;
+                            groups[f2][j] = a;
+                            const newC1 = sheetsOfGroupFast(groups[f1]);
+                            const newC2 = sheetsOfGroupFast(groups[f2]);
+                            const delta = (newC1 + newC2) - (costs[f1] + costs[f2]);
+                            if (delta <= 0 || rng() < Math.exp(-delta / temp)) {
+                                costs[f1] = newC1;
+                                costs[f2] = newC2;
+                                curTotal += delta;
+                            } else {
+                                groups[f1][i] = a;
+                                groups[f2][j] = b;
+                            }
+                        } else {
+                            // Swap 2-for-1
+                            const i1 = Math.floor(rng() * groups[f1].length);
+                            let i2 = Math.floor(rng() * (groups[f1].length - 1));
+                            if (i2 >= i1) i2++;
+                            const j = Math.floor(rng() * groups[f2].length);
+                            const a1 = groups[f1][i1];
+                            const a2 = groups[f1][i2];
+                            const b = groups[f2][j];
+                            const newG1 = groups[f1].filter((_, idx) => idx !== i1 && idx !== i2);
+                            newG1.push(b);
+                            const newG2 = groups[f2].filter((_, idx) => idx !== j);
+                            newG2.push(a1, a2);
+                            const newC1 = sheetsOfGroupFast(newG1);
+                            const newC2 = sheetsOfGroupFast(newG2);
+                            const delta = (newC1 + newC2) - (costs[f1] + costs[f2]);
+                            if (delta <= 0 || rng() < Math.exp(-delta / temp)) {
+                                groups[f1] = newG1;
+                                groups[f2] = newG2;
+                                costs[f1] = newC1;
+                                costs[f2] = newC2;
+                                curTotal += delta;
+                            }
+                        }
+                        temp *= decay;
+                    }
+
+                    curTotal = localSearchPolish(groups, costs);
+                    if (curTotal < bestTotal) {
+                        bestTotal = curTotal;
+                        bestGroups = groups.map(g => g.slice());
+                    }
+                }
+
+                // Uredi forme po nakladi padajoče in sorte znotraj forme po količini padajoče
+                const plan = bestGroups.map(grp => {
+                    const sortedGrp = grp.slice().sort((a, b) => Q[b] - Q[a]);
+                    const { sheets, mults } = costOfGroup(sortedGrp);
+                    return { sheets, grp: sortedGrp, mults };
+                }).sort((a, b) => b.sheets - a.sheets);
+
+                return { cost: bestTotal, plan };
+            }
+
             let bestOverall = null;
             for (let testM = targetMinM; testM <= targetMaxM; testM++) {
-                const res = dp(0, testM);
+                const res = optimizeForM(testM);
                 if (res && res.cost < Infinity) {
                     if (!bestOverall || res.cost < bestOverall.cost) {
                         bestOverall = { ...res, M: testM };
@@ -1221,7 +1376,7 @@
             }
 
             if (!bestOverall || bestOverall.cost === Infinity) {
-                bestOverall = dp(0, minM);
+                bestOverall = optimizeForM(minM);
                 bestOverall.M = minM;
             }
 

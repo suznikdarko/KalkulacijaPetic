@@ -49,6 +49,33 @@ mimetypes.add_type("application/json; charset=utf-8", ".json")
 mimetypes.add_type("image/svg+xml", ".svg")
 
 
+def inject_shared_zaloga_state(html_bytes):
+    """Inject window.__SHARED_MODE__ and server-backed store into ZALOGA_MATERIALA v30.html."""
+    try:
+        with save_server._ZALOGA_STORE_LOCK:
+            store_data, mtime, store_path = save_server.load_zaloga_store()
+        store_json = json.dumps(store_data, ensure_ascii=False).replace("</", "<\\/")
+        path_json = json.dumps(store_path, ensure_ascii=False).replace("</", "<\\/")
+        snippet = (
+            "<script>"
+            "window.__SHARED_MODE__=true;"
+            f"window.__SHARED_STORAGE__={store_json};"
+            f"window.__SHARED_STORAGE_MTIME__={json.dumps(mtime)};"
+            f"window.__SHARED_STORAGE_PATH__={path_json};"
+            "</script>"
+        )
+        text = html_bytes.decode("utf-8")
+        if "</head>" in text:
+            text = text.replace("</head>", snippet + "\n</head>", 1)
+        elif "<script>" in text:
+            text = text.replace("<script>", snippet + "\n<script>", 1)
+        else:
+            text = snippet + "\n" + text
+        return text.encode("utf-8")
+    except Exception:
+        return html_bytes
+
+
 class LauncherHandler(save_server.SaveHandler):
     def _serve_static_file(self, rel_path):
         clean_rel = rel_path.lstrip("/\\")
@@ -71,6 +98,9 @@ class LauncherHandler(save_server.SaveHandler):
             st = os.stat(full_path)
             with open(full_path, "rb") as f:
                 data = f.read()
+
+            if os.path.basename(full_path).lower() == "zaloga_materiala v30.html":
+                data = inject_shared_zaloga_state(data)
 
             self.send_response(200)
             self.send_cors_headers()
@@ -101,6 +131,7 @@ class LauncherHandler(save_server.SaveHandler):
                     "app_dir": APP_DIR,
                     "calc_dir": save_server.get_calc_dir(),
                     "word_dir": save_server.get_word_dir(),
+                    "zaloga_store": save_server.get_zaloga_store_path(),
                 }, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_cors_headers()
@@ -113,7 +144,7 @@ class LauncherHandler(save_server.SaveHandler):
                 pass
 
         # 2. Explicit API endpoints -> delegate to SaveHandler
-        if route_lower in ("/list", "/api/list", "/read", "/api/read", "/zaloga", "/api/zaloga"):
+        if route_lower in ("/list", "/api/list", "/read", "/api/read", "/zaloga", "/api/zaloga", "/api/store") or route_lower.startswith("/api/store/"):
             return super().do_GET()
 
         # 3. Try serving a static file from APP_DIR (HTML, JS, CSS, PNG, JSON, PDF...)
