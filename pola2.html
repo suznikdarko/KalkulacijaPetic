@@ -8798,7 +8798,7 @@
                         console.log("Direct folder handle write error:", dirErr);
                     }
                 }
-                if (window.showSaveFilePicker) {
+                if (window.showSaveFilePicker && window.self === window.top) {
                     try {
                         const handle = await window.showSaveFilePicker({
                             suggestedName: suggestedName,
@@ -8809,7 +8809,12 @@
                         await writable.write(jsonStr);
                         await writable.close();
                         return;
-                    } catch (e) { if (e.name === 'AbortError') return; alert("Napaka pri shranjevanju: " + e.message); }
+                    } catch (e) {
+                        if (e.name === 'AbortError') return;
+                        if (!(e.name === 'SecurityError' || (e.message && (e.message.includes('sub frames') || e.message.includes('Cross origin'))))) {
+                            alert("Napaka pri shranjevanju: " + e.message);
+                        }
+                    }
                 }
                 const blob = new Blob([jsonStr], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
@@ -10265,7 +10270,7 @@
                         console.log("Direct folder handle write error:", dirErr);
                     }
                 }
-                if (window.showSaveFilePicker) {
+                if (window.showSaveFilePicker && window.self === window.top) {
                     try {
                         const handle = await window.showSaveFilePicker({
                             suggestedName: suggestedName,
@@ -12051,8 +12056,30 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 alert("Napaka pri generiranju delovnega naloga: " + e.message);
             }
         }
+        function checkForeignBasketBeforeQuote() {
+            if (typeof quoteBasket !== 'undefined' && Array.isArray(quoteBasket) && quoteBasket.length > 0 &&
+                g_activeBasketItemId === null &&
+                !quoteBasket.some(it => (it.type || '').toLowerCase().includes('pola'))) {
+                const names = quoteBasket.map(it => it.name || it.type || 'postavka').slice(0, 4).join(', ');
+                const clearOld = confirm(
+                    `V košarici so še stare postavke iz drugega kalkulatorja (${names}).\n\n` +
+                    `Klikni "V redu", da izprazniš košarico in odpreš ponudbo za TRENUTNO kalkulacijo POLA.\n` +
+                    `Klikni "Prekliči", če želiš vseeno izpisati postavke iz košarice.`
+                );
+                if (clearOld) {
+                    if (g_basketSyncTimer) { clearTimeout(g_basketSyncTimer); g_basketSyncTimer = null; }
+                    quoteBasket = [];
+                    g_activeBasketItemId = null;
+                    localStorage.setItem('petric_quote_basket', JSON.stringify(quoteBasket));
+                    g_editedQuoteHTML = '';
+                    g_editedQuoteATHTML = '';
+                    if (typeof renderBasket === 'function') renderBasket();
+                }
+            }
+        }
         function printQuoteAT() {
             try {
+                checkForeignBasketBeforeQuote();
                 const html = getQuoteHTML(false, '', false, true);
                 const printWindow = window.open('', '', 'width=800,height=900');
                 if (printWindow) {
@@ -12069,6 +12096,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
         }
         function printQuote() {
             try {
+                checkForeignBasketBeforeQuote();
                 const html = getQuoteHTML(false, '', false);
                 const printWindow = window.open('', '', 'width=850,height=900');
                 if (!printWindow) {

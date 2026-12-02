@@ -9368,7 +9368,7 @@ async function extractCustomersFromDisk() {
                     }
                 }
 
-                    if (window.showSaveFilePicker) {
+                    if (window.showSaveFilePicker && window.self === window.top) {
                         try {
                             const handle = await window.showSaveFilePicker({
                                 suggestedName: suggestedName,
@@ -11207,8 +11207,31 @@ async function extractCustomersFromDisk() {
         }
 
 
+        function checkForeignBasketBeforeQuote() {
+            if (typeof quoteBasket !== 'undefined' && Array.isArray(quoteBasket) && quoteBasket.length > 0 &&
+                (typeof g_activeBasketItemId === 'undefined' || g_activeBasketItemId === null) &&
+                !quoteBasket.some(it => (it.type || '').toLowerCase().includes('etiket'))) {
+                const names = quoteBasket.map(it => it.name || it.type || 'postavka').slice(0, 4).join(', ');
+                const clearOld = confirm(
+                    `V košarici so še stare postavke iz drugega kalkulatorja (${names}).\n\n` +
+                    `Klikni "V redu", da izprazniš košarico in odpreš ponudbo za TRENUTNO kalkulacijo ETIKETE.\n` +
+                    `Klikni "Prekliči", če želiš vseeno izpisati postavke iz košarice.`
+                );
+                if (clearOld) {
+                    if (typeof g_basketSyncTimer !== 'undefined' && g_basketSyncTimer) { clearTimeout(g_basketSyncTimer); g_basketSyncTimer = null; }
+                    quoteBasket = [];
+                    if (typeof g_activeBasketItemId !== 'undefined') g_activeBasketItemId = null;
+                    localStorage.setItem('petric_quote_basket', JSON.stringify(quoteBasket));
+                    if (typeof g_editedQuoteHTML !== 'undefined') g_editedQuoteHTML = '';
+                    if (typeof g_editedQuoteATHTML !== 'undefined') g_editedQuoteATHTML = '';
+                    if (typeof renderBasket === 'function') renderBasket();
+                }
+            }
+        }
+
         function printQuote() {
             try {
+                checkForeignBasketBeforeQuote();
                 const html = getQuoteHTML(false, null, false);
                 const printWin = window.open('', '', 'width=900,height=900');
                 if (!printWin) {
@@ -11223,6 +11246,7 @@ async function extractCustomersFromDisk() {
 
         function printQuoteAT() {
             try {
+                checkForeignBasketBeforeQuote();
                 const html = getQuoteHTML(false, null, false, true);
                 const printWin = window.open('', '', 'width=900,height=900');
                 if (!printWin) {
