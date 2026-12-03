@@ -4109,7 +4109,7 @@
                 style="margin: 0; width: auto; background: #f59e0b; color: white; border: none; border-radius: 8px; padding: 0.65rem 1.2rem; font-size: 0.9rem; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);"
                 title="Dodaj trenutno kalkulacijo v skupno košarico">
                 🛒 KOŠARICA</button>
-            <button class="calculate-btn" onclick="saveProjectToFile()"
+            <button class="calculate-btn" onclick="saveProjectToFile(this)"
                 style="margin: 0; width: auto; background: #10b981; color: white; border: none; border-radius: 8px; padding: 0.65rem 1.2rem; font-size: 0.9rem; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);"
                 title="Shrani projekt v arhiv in na disk">
                 💾 SHRANI</button>
@@ -11627,6 +11627,61 @@
 
                 const jsonStr = JSON.stringify(data, null, 2);
                 const suggestedName = (typeof getExportFileName === 'function') ? getExportFileName('.brosura.json') : (name + '.brosura.json');
+
+                try {
+                    const srvUrl = await getServerBaseUrl();
+                    const srvRes = await fetch(srvUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ type: 'json', filename: suggestedName, content: jsonStr })
+                    });
+                    if (srvRes.ok) {
+                        const srvData = await srvRes.json();
+                        if (srvData.status === 'success') {
+                            if (typeof updateIndexWithProject === 'function') {
+                                await updateIndexWithProject({
+                                    name: suggestedName,
+                                    customer: (data.customer || '').trim(),
+                                    quoteNum: (data.quoteNum || '').trim(),
+                                    date: data.date || new Date().toLocaleString('sl-SI'),
+                                    total: (data.results && data.results.total) ? String(data.results.total) : '',
+                                    sourceFormat: '',
+                                    isBrosura: true,
+                                    mtime: Date.now()
+                                });
+                            }
+                            if (typeof fetchServerProjects === 'function') await fetchServerProjects();
+                            if (typeof refreshDiskProjects === 'function') await refreshDiskProjects();
+                            if (typeof renderSavedProjects === 'function') renderSavedProjects();
+                            let wordSavedName = !silent ? await autoSaveQuoteWordToServer(suggestedName) : null;
+                            if (!skipMultiSync && typeof syncMultiCalculatorSaves === 'function') {
+                                await syncMultiCalculatorSaves('brosura', skipMultiSync);
+                            }
+                            if (btn && !silent) {
+                                const oldHTML = btn.innerHTML;
+                                btn.innerHTML = "✅ SHRANJENO";
+                                btn.style.background = "#10b981";
+                                setTimeout(() => {
+                                    btn.innerHTML = oldHTML;
+                                    btn.style.background = "#10b981";
+                                }, 2000);
+                            }
+                            const currYr = new Date().getFullYear();
+                            if (!silent) {
+                                if (wordSavedName) {
+                                    alert("✓ Shranjeno v srečko-server:\n\n• Kalkulacija (PONUDBE TEST):\n  " + suggestedName + "\n\n• Word ponudba (PONUDBE " + currYr + "):\n  " + wordSavedName);
+                                } else {
+                                    alert("✓ Shranjeno v srečko-server (ponudbe test):\nDatoteka: " + suggestedName);
+                                }
+                            }
+                            return;
+                        }
+                    }
+                } catch (srvErr) {
+                    console.log("Srečko-server save error:", srvErr);
+                }
+
+                if (silent) return;
 
                 if (window.showSaveFilePicker && window.self === window.top) {
                     try {
