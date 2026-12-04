@@ -1070,6 +1070,16 @@
             <div class="sticky-price-label">Skupaj</div>
             <div class="sticky-price-value" id="sticky-price-total-bottom">0.00 €</div>
         </div>
+        <!-- PREDOGLED IN UREJANJE IMENA DATOTEKE PONUDBE -->
+        <div style="flex: 1; min-width: 200px; max-width: 480px; display: flex; flex-direction: column; justify-content: center; padding: 0 0.65rem; border-left: 1px solid rgba(255,255,255,0.1); border-right: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px;">
+                <span class="sticky-price-label" style="margin: 0; font-size: 0.72rem; color: #94a3b8;">IME SHRANJENE PONUDBE <span id="sticky-filename-mode" style="color: #34d399; font-weight: 700;">(Avto)</span></span>
+                <button type="button" id="btn-reset-save-filename" onclick="resetManualSaveFilename()" style="display: none; background: rgba(59,130,246,0.2); border: 1px solid rgba(59,130,246,0.5); color: #93c5fd; border-radius: 4px; padding: 1px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer;" title="Ponastavi na samodejno ime">↺ Avto</button>
+            </div>
+            <input type="text" id="sticky-save-filename" oninput="onManualSaveFilenameInput(this)" placeholder="Samodejno ime ponudbe..."
+                style="width: 100%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 6px; color: #e2e8f0; padding: 4px 8px; font-size: 0.82rem; font-weight: 600; box-sizing: border-box;"
+                title="Ime datoteke, pod katerim bo shranjena ponudba (.json in .doc). Po potrebi lahko neposredno spremenite.">
+        </div>
         <div style="display:flex; gap:0.5rem; flex-wrap: wrap;">
             <button class="calculate-btn" onclick="openQuotePreview()" id="btn-open-quote"
                 style="margin: 0; width: auto; background: #3b82f6; padding: 0.6rem 2rem; font-size:1.1rem; font-weight: bold; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);">
@@ -2573,6 +2583,10 @@
         }
 
         function generateQuoteWordFilename(isAT = false) {
+            if (window.g_manualSaveFilename && typeof getEffectiveSaveBaseName === 'function') {
+                const customBase = getEffectiveSaveBaseName('');
+                if (customBase) return customBase + '.doc';
+            }
             let _gv = id => { let el = document.getElementById(id); return el ? el.value : ''; };
             let rawQuoteNum = (_gv('calc-quote-number') || '').replace(/[\/\\]/g, '-').trim();
             let cleanNum = rawQuoteNum.replace(/^(pon\.|ang\.|pon|ang)/i, '').trim();
@@ -6497,7 +6511,8 @@
                 const izdelek = name ? name.trim() : '';
 
                 let tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
-                const suggestedName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.json';
+                const autoBaseName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+                const suggestedName = (typeof getEffectiveSaveBaseName === 'function' ? getEffectiveSaveBaseName(autoBaseName) : autoBaseName) + '.json';
 
                 try {
                     const srvUrl = await getServerBaseUrl();
@@ -9406,5 +9421,62 @@
         </div>
     </div>
     <script src="datalist_dropdown.js"></script>
+    <script>
+        window.g_manualSaveFilename = false;
+        function computeAutoSaveBaseName() {
+            const gv = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+            const nakladaStr = gv('calc-quantities') || gv('calc-qty-ordered') || '';
+            const s_naklada = nakladaStr ? ('nakl.' + nakladaStr.replace(/\s+/g, '').replace(/,/g, '-')) : '';
+            const cFront = gv('calc-colors-front') || '0';
+            const cBack = gv('calc-colors-back') || '0';
+            const cColors = (cFront === '0' && cBack === '0') ? '' : ('b' + cFront + cBack);
+            const quoteNum = (gv('calc-quote-number') || '').replace(/[\/\\]/g, '-').trim();
+            const s_ponudba = quoteNum ? ('pon.' + quoteNum) : '';
+            const customer = (gv('calc-customer') || '').trim();
+            const izdelek = (gv('calc-project-name') || '').trim();
+            const tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
+            return (tParts.length > 0 ? tParts.join('_') : 'kuverte').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+        }
+        function updateStickyFilenamePreview() {
+            const inp = document.getElementById('sticky-save-filename');
+            if (!inp || window.g_manualSaveFilename) return;
+            inp.value = computeAutoSaveBaseName();
+        }
+        function onManualSaveFilenameInput(el) {
+            const val = (el.value || '').trim();
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (!val) {
+                window.g_manualSaveFilename = false;
+                if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+                if (resetBtn) resetBtn.style.display = 'none';
+                el.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+            } else {
+                window.g_manualSaveFilename = true;
+                if (modeEl) { modeEl.textContent = '(Ročno)'; modeEl.style.color = '#fbbf24'; }
+                if (resetBtn) resetBtn.style.display = 'inline-block';
+                el.style.borderColor = '#fbbf24';
+            }
+        }
+        function resetManualSaveFilename() {
+            window.g_manualSaveFilename = false;
+            const inp = document.getElementById('sticky-save-filename');
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+            if (resetBtn) resetBtn.style.display = 'none';
+            if (inp) { inp.style.borderColor = 'rgba(148, 163, 184, 0.35)'; inp.value = computeAutoSaveBaseName(); }
+        }
+        function getEffectiveSaveBaseName(fallbackBase) {
+            const inp = document.getElementById('sticky-save-filename');
+            if (window.g_manualSaveFilename && inp && inp.value.trim()) {
+                return inp.value.trim().replace(/\.(json|doc|docx)$/i, '').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+            }
+            return fallbackBase || computeAutoSaveBaseName();
+        }
+        document.addEventListener('input', e => { if (e.target && e.target.id !== 'sticky-save-filename') updateStickyFilenamePreview(); });
+        document.addEventListener('change', e => { if (e.target && e.target.id !== 'sticky-save-filename') updateStickyFilenamePreview(); });
+        window.addEventListener('DOMContentLoaded', () => setTimeout(updateStickyFilenamePreview, 300));
+    </script>
 </body>
 </html>

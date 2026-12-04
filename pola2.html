@@ -4381,6 +4381,7 @@
                     if (spPrep) spPrep.innerText = '0.00 €';
                     if (spPrint) spPrint.innerText = '0.00 €';
                     if (spFinish) spFinish.innerText = '0.00 €';
+                    if (typeof updateStickyFilenamePreview === 'function') updateStickyFilenamePreview();
 
                     if (isManual) {
                         const isObrat = (document.getElementById('calc-is-obrat')?.checked || document.getElementById('calc-is-sv')?.checked) || false;
@@ -4729,6 +4730,7 @@
                 if (stickyPerItem) stickyPerItem.innerText = formatPrice(r.perItemFinal, 4);
                 if (sticky1000) sticky1000.innerText = formatPrice(r.perItemFinal * 1000);
             }
+            if (typeof updateStickyFilenamePreview === 'function') updateStickyFilenamePreview();
             const spPaper = document.getElementById('sticky-p-paper');
             const spPrep = document.getElementById('sticky-p-prep');
             const spPrint = document.getElementById('sticky-p-print');
@@ -8726,7 +8728,8 @@
                 const izdelek = name ? name.trim() : '';
 
                 let tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
-                const suggestedName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.json';
+                const autoBaseName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+                const suggestedName = (typeof getEffectiveSaveBaseName === 'function' ? getEffectiveSaveBaseName(autoBaseName) : autoBaseName) + '.json';
 
                 try {
                     const srvUrl = await getServerBaseUrl();
@@ -10201,7 +10204,8 @@
                 const izdelek = name ? name.trim() : '';
 
                 let tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
-                const suggestedName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.json';
+                const autoBaseName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+                const suggestedName = (typeof getEffectiveSaveBaseName === 'function' ? getEffectiveSaveBaseName(autoBaseName) : autoBaseName) + '.json';
 
                 try {
                     const srvUrl = await getServerBaseUrl();
@@ -10788,6 +10792,9 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             if (cColors) tParts.push(cColors);
             if (nakladaStr) tParts.push(nakladaStr.replace(/\s+/g, '') + (isAT ? "Stk" : "kos"));
             let docTitle = (isAT ? 'ang._' : 'pon._') + tParts.join('_').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+            if (window.g_manualSaveFilename && typeof getEffectiveSaveBaseName === 'function') {
+                docTitle = getEffectiveSaveBaseName(docTitle);
+            }
             return `
                 ${htmlHeader}
                 <head><meta charset="utf-8"><title>${docTitle}</title>
@@ -12148,6 +12155,10 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             }
         }
         function generateQuoteWordFilename(isAT = false) {
+            if (window.g_manualSaveFilename && typeof getEffectiveSaveBaseName === 'function') {
+                const customBase = getEffectiveSaveBaseName('');
+                if (customBase) return customBase + '.doc';
+            }
             let _gv = id => { let el = document.getElementById(id); return el ? el.value : ''; };
             let rawQuoteNum = (_gv('calc-quote-number') || '').replace(/[\/\\]/g, '-').trim();
             let cleanNum = rawQuoteNum.replace(/^(pon\.|ang\.|pon|ang)/i, '').trim();
@@ -12712,7 +12723,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
     <div class="sticky-footer" style="flex-wrap: wrap; gap: 1rem;">
         <!-- FAZE DELA (RAZČLENITEV STROŠKOV) -->
         <div
-            style="display: flex; gap: 1.2rem; margin-right: auto; padding-right: 1.5rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap;">
+            style="display: flex; gap: 1.2rem; padding-right: 1.2rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap;">
             <div class="sticky-price-item">
                 <div class="sticky-price-label">Papir</div>
                 <div class="sticky-price-value" id="sticky-p-paper" style="font-size: 0.95rem; color: #94a3b8;">0.00
@@ -12733,6 +12744,16 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 <div class="sticky-price-value" id="sticky-p-finish" style="font-size: 0.95rem; color: #94a3b8;">0.00
                 </div>
             </div>
+        </div>
+        <!-- PREDOGLED IN UREJANJE IMENA DATOTEKE PONUDBE -->
+        <div style="flex: 1; min-width: 220px; max-width: 560px; display: flex; flex-direction: column; justify-content: center; padding: 0 0.75rem; border-right: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px;">
+                <span class="sticky-price-label" style="margin: 0; color: #94a3b8;">IME SHRANJENE PONUDBE <span id="sticky-filename-mode" style="color: #34d399; font-weight: 700;">(Avto)</span></span>
+                <button type="button" id="btn-reset-save-filename" onclick="resetManualSaveFilename()" style="display: none; background: rgba(59,130,246,0.2); border: 1px solid rgba(59,130,246,0.5); color: #93c5fd; border-radius: 4px; padding: 1px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer;" title="Ponastavi na samodejno ime">↺ Avto</button>
+            </div>
+            <input type="text" id="sticky-save-filename" oninput="onManualSaveFilenameInput(this)" placeholder="Samodejno ime ponudbe..."
+                style="width: 100%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 6px; color: #e2e8f0; padding: 4px 8px; font-size: 0.82rem; font-weight: 600; box-sizing: border-box;"
+                title="Ime datoteke, pod katerim bo shranjena ponudba (.json in .doc). Po potrebi lahko neposredno spremenite.">
         </div>
         <div class="sticky-price-item">
             <div class="sticky-price-label">Naklada</div>
@@ -12783,6 +12804,92 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
         </div>
         <div id="debug-log" style="display: none;"></div>
     </div>
+    <script>
+        window.g_manualSaveFilename = false;
+
+        function computeAutoSaveBaseName() {
+            const gv = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+            let s_naklada = (gv('ordered-quantity') || gv('quantity') || '').replace(/\s+/g, '').replace(/,/g, '-');
+            if (typeof quoteBasket !== 'undefined' && quoteBasket && quoteBasket.length > 0) {
+                let bQtys = [];
+                quoteBasket.forEach(it => {
+                    (it.quantities || []).forEach(q => {
+                        let qv = q.qty;
+                        if (qv !== undefined && qv !== null && !bQtys.includes(qv)) bQtys.push(qv);
+                    });
+                });
+                if (bQtys.length > 0) s_naklada = bQtys.join('-');
+            }
+            if (s_naklada) s_naklada = 'nakl.' + s_naklada;
+
+            const cFront = gv('calc-color-front') || '0';
+            const cBack = gv('calc-color-back') || '0';
+            const cColors = (cFront === '0' && cBack === '0') ? '' : ('b' + cFront + cBack);
+
+            const quoteNum = (gv('calc-quote-number') || '').replace(/[\/\\]/g, '-').trim();
+            const s_ponudba = quoteNum ? ('pon.' + quoteNum) : '';
+            const customer = (gv('calc-customer') || '').trim();
+            const izdelek = (gv('calc-project-name') || '').trim();
+
+            const tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
+            return (tParts.length > 0 ? tParts.join('_') : 'ponudba').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+        }
+
+        function updateStickyFilenamePreview() {
+            const inp = document.getElementById('sticky-save-filename');
+            if (!inp || window.g_manualSaveFilename) return;
+            inp.value = computeAutoSaveBaseName();
+        }
+
+        function onManualSaveFilenameInput(el) {
+            const val = (el.value || '').trim();
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (!val) {
+                window.g_manualSaveFilename = false;
+                if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+                if (resetBtn) resetBtn.style.display = 'none';
+                el.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+            } else {
+                window.g_manualSaveFilename = true;
+                if (modeEl) { modeEl.textContent = '(Ročno)'; modeEl.style.color = '#fbbf24'; }
+                if (resetBtn) resetBtn.style.display = 'inline-block';
+                el.style.borderColor = '#fbbf24';
+            }
+        }
+
+        function resetManualSaveFilename() {
+            window.g_manualSaveFilename = false;
+            const inp = document.getElementById('sticky-save-filename');
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+            if (resetBtn) resetBtn.style.display = 'none';
+            if (inp) {
+                inp.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+                inp.value = computeAutoSaveBaseName();
+            }
+        }
+
+        function getEffectiveSaveBaseName(fallbackBase) {
+            const inp = document.getElementById('sticky-save-filename');
+            if (window.g_manualSaveFilename && inp && inp.value.trim()) {
+                return inp.value.trim().replace(/\.(json|doc|docx)$/i, '').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+            }
+            return fallbackBase || computeAutoSaveBaseName();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            ['calc-quote-number', 'calc-customer', 'calc-project-name', 'quantity', 'ordered-quantity', 'calc-color-front', 'calc-color-back'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', updateStickyFilenamePreview);
+                    el.addEventListener('change', updateStickyFilenamePreview);
+                }
+            });
+            setTimeout(updateStickyFilenamePreview, 300);
+        });
+    </script>
     <!-- MANUAL EDITOR MODAL (Original) -->
     <div id="manual-editor-modal"
         style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 10000; backdrop-filter: blur(8px); flex-direction: column; align-items: center; justify-content: center; padding: 20px;">

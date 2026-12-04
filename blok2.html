@@ -2442,7 +2442,7 @@
         style="position: fixed; bottom: 0; left: 0; right: 0; background: rgba(15, 23, 42, 0.98); backdrop-filter: blur(15px); border-top: 3px solid #10b981; padding: 0.5rem 1.25rem; z-index: 9999; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; box-shadow: 0 -10px 25px rgba(0,0,0,0.6);">
         <!-- FAZE DELA (RAZČLENITEV STROŠKOV) -->
         <div
-            style="display: flex; gap: 1.2rem; margin-right: auto; padding-right: 1.5rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap; align-items: center;">
+            style="display: flex; gap: 1.2rem; padding-right: 1.2rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap; align-items: center;">
             <div class="sticky-price-item">
                 <div class="sticky-price-label" style="font-size: 0.75rem; color: #94a3b8;">Papir</div>
                 <div class="sticky-price-value" id="sticky-p-paper"
@@ -2463,6 +2463,16 @@
                 <div class="sticky-price-value" id="sticky-p-finish"
                     style="font-size: 0.95rem; color: #cbd5e1; font-weight: bold;">0.00 €</div>
             </div>
+        </div>
+        <!-- PREDOGLED IN UREJANJE IMENA DATOTEKE PONUDBE -->
+        <div style="flex: 1; min-width: 220px; max-width: 560px; display: flex; flex-direction: column; justify-content: center; padding: 0 0.75rem; border-right: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px;">
+                <span class="sticky-price-label" style="margin: 0; font-size: 0.72rem; color: #94a3b8;">IME SHRANJENE PONUDBE <span id="sticky-filename-mode" style="color: #34d399; font-weight: 700;">(Avto)</span></span>
+                <button type="button" id="btn-reset-save-filename" onclick="resetManualSaveFilename()" style="display: none; background: rgba(59,130,246,0.2); border: 1px solid rgba(59,130,246,0.5); color: #93c5fd; border-radius: 4px; padding: 1px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer;" title="Ponastavi na samodejno ime">↺ Avto</button>
+            </div>
+            <input type="text" id="sticky-save-filename" oninput="onManualSaveFilenameInput(this)" placeholder="Samodejno ime ponudbe..."
+                style="width: 100%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 6px; color: #e2e8f0; padding: 4px 8px; font-size: 0.82rem; font-weight: 600; box-sizing: border-box;"
+                title="Ime datoteke, pod katerim bo shranjena ponudba (.json in .doc). Po potrebi lahko neposredno spremenite.">
         </div>
 
         <div style="display: flex; gap: 1.2rem; align-items: center;">
@@ -8543,34 +8553,6 @@
                 delBtn.style.borderRadius = '4px';
                 delBtn.title = 'Odstrani ta e-mail iz seznama stranke';
                 delBtn.onclick = (function (emailToDelete) {
-                    return function (e) {
-                        e.stopPropagation();
-                        if (confirm('Ali res želite odstraniti e-mail "' + emailToDelete + '" za stranko "' + custName + '"?')) {
-                            if (typeof removeCustomerEmail === 'function') {
-                                removeCustomerEmail(custKey, emailToDelete);
-                            }
-                        }
-                    };
-                })(em);
-                delBtn.onmouseover = function () { this.style.background = '#ef4444'; this.style.color = '#ffffff'; };
-                delBtn.onmouseout = function () { this.style.background = 'transparent'; this.style.color = '#ef4444'; };
-                item.appendChild(delBtn);
-
-                item.onclick = (function (emailVal) {
-                    return function () {
-                        var emailInput = document.getElementById('calc-cust-email');
-                        if (emailInput) {
-                            emailInput.value = emailVal;
-                            if (typeof updateInputStyles === 'function') updateInputStyles(emailInput);
-                        }
-                        document.getElementById('email-dropdown-list').style.display = 'none';
-                        if (typeof saveCurrentCustomerContact === 'function') saveCurrentCustomerContact();
-                    };
-                })(em);
-
-            }
-        }
-
         function removeCustomerEmail(custKey, emailToDelete) {
             try {
                 var contactsCache = JSON.parse(localStorage.getItem('petric_customer_contacts_cache') || '{}');
@@ -9201,7 +9183,17 @@
 
 
 
-        function buildSuggestedFilename(ext = 'json') {
+        window.g_manualSaveFilename = false;
+
+        function buildSuggestedFilename(ext = 'json', ignoreManual = false) {
+            if (!ignoreManual && window.g_manualSaveFilename) {
+                const inp = document.getElementById('sticky-save-filename');
+                if (inp && inp.value.trim()) {
+                    let customBase = inp.value.trim().replace(/\.(json|doc|docx)$/i, '').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+                    if (ext && !ext.startsWith('.')) ext = '.' + ext;
+                    return customBase + (ext || '');
+                }
+            }
             function gv(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
 
             // 1. Številka ponudbe (pon.1234)
@@ -9230,9 +9222,49 @@
             let tParts = [s_ponudba, customer, product, cColors, s_leaves, s_qty].filter(Boolean);
             let baseName = tParts.join('_').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
 
-            if (!ext.startsWith('.')) ext = '.' + ext;
-            return baseName + ext;
+            if (ext && !ext.startsWith('.')) ext = '.' + ext;
+            return baseName + (ext || '');
         }
+
+        function updateStickyFilenamePreview() {
+            const inp = document.getElementById('sticky-save-filename');
+            if (!inp || window.g_manualSaveFilename) return;
+            inp.value = buildSuggestedFilename('', true);
+        }
+
+        function onManualSaveFilenameInput(el) {
+            const val = (el.value || '').trim();
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (!val) {
+                window.g_manualSaveFilename = false;
+                if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+                if (resetBtn) resetBtn.style.display = 'none';
+                el.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+            } else {
+                window.g_manualSaveFilename = true;
+                if (modeEl) { modeEl.textContent = '(Ročno)'; modeEl.style.color = '#fbbf24'; }
+                if (resetBtn) resetBtn.style.display = 'inline-block';
+                el.style.borderColor = '#fbbf24';
+            }
+        }
+
+        function resetManualSaveFilename() {
+            window.g_manualSaveFilename = false;
+            const inp = document.getElementById('sticky-save-filename');
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+            if (resetBtn) resetBtn.style.display = 'none';
+            if (inp) {
+                inp.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+                inp.value = buildSuggestedFilename('', true);
+            }
+        }
+
+        document.addEventListener('input', e => { if (e.target && e.target.id !== 'sticky-save-filename') updateStickyFilenamePreview(); });
+        document.addEventListener('change', e => { if (e.target && e.target.id !== 'sticky-save-filename') updateStickyFilenamePreview(); });
+        window.addEventListener('DOMContentLoaded', () => setTimeout(updateStickyFilenamePreview, 300));
 
 
         async function downloadWordDoc(filename, htmlContent) {

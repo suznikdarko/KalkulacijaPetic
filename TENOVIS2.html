@@ -2780,7 +2780,7 @@
     <div class="sticky-footer" style="flex-wrap: wrap; gap: 1rem;">
         <!-- FAZE DELA (RAZČLENITEV STROŠKOV) -->
         <div
-            style="display: flex; gap: 1.2rem; margin-right: auto; padding-right: 1.5rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap;">
+            style="display: flex; gap: 1.2rem; padding-right: 1.2rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap;">
             <div class="sticky-price-item">
                 <div class="sticky-price-label">Papir</div>
                 <div class="sticky-price-value" id="sticky-p-paper" style="font-size: 0.95rem; color: #94a3b8;">0.00
@@ -2801,6 +2801,16 @@
                 <div class="sticky-price-value" id="sticky-p-finish" style="font-size: 0.95rem; color: #94a3b8;">0.00
                 </div>
             </div>
+        </div>
+        <!-- PREDOGLED IN UREJANJE IMENA DATOTEKE PONUDBE -->
+        <div style="flex: 1; min-width: 220px; max-width: 560px; display: flex; flex-direction: column; justify-content: center; padding: 0 0.75rem; border-right: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px;">
+                <span class="sticky-price-label" style="margin: 0; color: #94a3b8;">IME SHRANJENE PONUDBE <span id="sticky-filename-mode" style="color: #34d399; font-weight: 700;">(Avto)</span></span>
+                <button type="button" id="btn-reset-save-filename" onclick="resetManualSaveFilename()" style="display: none; background: rgba(59,130,246,0.2); border: 1px solid rgba(59,130,246,0.5); color: #93c5fd; border-radius: 4px; padding: 1px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer;" title="Ponastavi na samodejno ime">↺ Avto</button>
+            </div>
+            <input type="text" id="sticky-save-filename" oninput="onManualSaveFilenameInput(this)" placeholder="Samodejno ime ponudbe..."
+                style="width: 100%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 6px; color: #e2e8f0; padding: 4px 8px; font-size: 0.82rem; font-weight: 600; box-sizing: border-box;"
+                title="Ime datoteke, pod katerim bo shranjena ponudba (.json in .doc). Po potrebi lahko neposredno spremenite.">
         </div>
         <div class="sticky-price-item">
             <div class="sticky-price-label">Naklada</div>
@@ -9162,9 +9172,19 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
 
 
-        function buildStandardFileName(ext) {
-            if (!ext) ext = '.json';
-            if (!ext.startsWith('.')) ext = '.' + ext;
+        window.g_manualSaveFilename = false;
+
+        function buildStandardFileName(ext, ignoreManual = false) {
+            if (ext === undefined || ext === null) ext = '.json';
+            if (ext && !ext.startsWith('.')) ext = '.' + ext;
+
+            if (!ignoreManual && window.g_manualSaveFilename) {
+                const inp = document.getElementById('sticky-save-filename');
+                if (inp && inp.value.trim()) {
+                    let customBase = inp.value.trim().replace(/\.(tenovis\.json|pola\.json|json|doc|docx)$/i, '').replace(/[/\\?%*:|"<> \t]+/g, '_').replace(/_+/g, '_');
+                    return customBase + ext;
+                }
+            }
 
             function gv(id) { var el = document.getElementById(id); return el ? el.value : ''; }
             let name = (gv('calc-project-name') || '').trim() || "Ponudba";
@@ -9189,6 +9209,46 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
             let baseName = parts.length > 0 ? parts.join('_').replace(/[/\\?%*:|"<> \t]+/g, '_') : name.replace(/[/\\?%*:|"<> \t]+/g, '_');
             return baseName + ext;
         }
+
+        function updateStickyFilenamePreview() {
+            const inp = document.getElementById('sticky-save-filename');
+            if (!inp || window.g_manualSaveFilename) return;
+            inp.value = buildStandardFileName('', true);
+        }
+
+        function onManualSaveFilenameInput(el) {
+            const val = (el.value || '').trim();
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (!val) {
+                window.g_manualSaveFilename = false;
+                if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+                if (resetBtn) resetBtn.style.display = 'none';
+                el.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+            } else {
+                window.g_manualSaveFilename = true;
+                if (modeEl) { modeEl.textContent = '(Ročno)'; modeEl.style.color = '#fbbf24'; }
+                if (resetBtn) resetBtn.style.display = 'inline-block';
+                el.style.borderColor = '#fbbf24';
+            }
+        }
+
+        function resetManualSaveFilename() {
+            window.g_manualSaveFilename = false;
+            const inp = document.getElementById('sticky-save-filename');
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+            if (resetBtn) resetBtn.style.display = 'none';
+            if (inp) {
+                inp.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+                inp.value = buildStandardFileName('', true);
+            }
+        }
+
+        document.addEventListener('input', e => { if (e.target && e.target.id !== 'sticky-save-filename') updateStickyFilenamePreview(); });
+        document.addEventListener('change', e => { if (e.target && e.target.id !== 'sticky-save-filename') updateStickyFilenamePreview(); });
+        window.addEventListener('DOMContentLoaded', () => setTimeout(updateStickyFilenamePreview, 300));
 
 
         async function autoSaveQuoteWordToServer(suggestedJsonName) {
