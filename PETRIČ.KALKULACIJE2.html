@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PETRIČ.KALKULACIJE2</title>
+    <script>
+        // Ob vsakem novem odpiranju/osvežitvi aplikacije začni s prazno košarico
+        try { localStorage.removeItem('petric_quote_basket'); } catch(e) {}
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -353,6 +357,10 @@
         </div>
 
         <div class="header-actions">
+            <button class="pill-btn" onclick="startNewCalculation()" style="background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(59,130,246,0.22)); border-color: rgba(16,185,129,0.55); color: #6ee7b7; font-weight: 700;" title="Izprazni košarico in odpri čist nov izračun v aktivnem kalkulatorju">
+                <span>🆕</span>
+                <span>NOV IZRAČUN</span>
+            </button>
             <button class="pill-btn" onclick="toggleTheme()">
                 <span id="themeIcon">🌙</span>
                 <span id="themeText">Temni Način</span>
@@ -426,14 +434,14 @@
             
             <div class="viewport-container">
                 <!-- Iframes preserved in DOM to retain input state -->
-                <iframe id="iframe_pola" class="calc-frame active" src="pola2.html?v=20261204d"></iframe>
-                <iframe id="iframe_blok" class="calc-frame" src="blok2.html?v=20261204e"></iframe>
-                <iframe id="iframe_brosura" class="calc-frame" src="brosura2.html?v=20261204e"></iframe>
-                <iframe id="iframe_tenovis" class="calc-frame" src="TENOVIS2.html?v=20261204e"></iframe>
+                <iframe id="iframe_pola" class="calc-frame active" src="pola2.html?v=20261204f"></iframe>
+                <iframe id="iframe_blok" class="calc-frame" src="blok2.html?v=20261204f"></iframe>
+                <iframe id="iframe_brosura" class="calc-frame" src="brosura2.html?v=20261204f"></iframe>
+                <iframe id="iframe_tenovis" class="calc-frame" src="TENOVIS2.html?v=20261204f"></iframe>
                 <iframe id="iframe_krka" class="calc-frame" src="krka2.html"></iframe>
-                <iframe id="iframe_kuverte" class="calc-frame" src="kuverte2.html?v=20261204e"></iframe>
-                <iframe id="iframe_etikete" class="calc-frame" src="etikete2.html?v=20261204e"></iframe>
-                <iframe id="iframe_koledar" class="calc-frame" src="koledar2.html?v=20261204e"></iframe>
+                <iframe id="iframe_kuverte" class="calc-frame" src="kuverte2.html?v=20261204f"></iframe>
+                <iframe id="iframe_etikete" class="calc-frame" src="etikete2.html?v=20261204f"></iframe>
+                <iframe id="iframe_koledar" class="calc-frame" src="koledar2.html?v=20261204f"></iframe>
                 <iframe id="iframe_zaloga" class="calc-frame" src="ZALOGA_MATERIALA v30.html"></iframe>
                 <iframe id="iframe_sorte" class="calc-frame" src="razporeditev_sort.html?v=20261123"></iframe>
                 <iframe id="iframe_pakiranje" class="calc-frame" src="pakiranje2.html?v=20261123"></iframe>
@@ -486,6 +494,44 @@
                     frame.classList.remove('active');
                 }
             });
+        }
+
+        function startNewCalculation() {
+            if (!confirm('Ali želite začeti NOV IZRAČUN?\n\nVse shranjene postavke iz košarice bodo odstranjene, aktivni kalkulator pa se bo ponastavil.')) {
+                return;
+            }
+            try {
+                localStorage.setItem('petric_quote_basket', '[]');
+                localStorage.removeItem('petric_quote_basket');
+            } catch (e) {}
+
+            // Takoj počisti košarico v vseh naloženih zavihkih
+            document.querySelectorAll('.calc-frame').forEach(frame => {
+                try {
+                    const cw = frame.contentWindow;
+                    if (!cw) return;
+                    if (typeof cw.quoteBasket !== 'undefined') {
+                        cw.quoteBasket = [];
+                    }
+                    if (typeof cw.g_activeBasketItemId !== 'undefined') {
+                        cw.g_activeBasketItemId = null;
+                    }
+                    if (typeof cw.renderBasket === 'function') {
+                        cw.renderBasket();
+                    }
+                } catch (e) {}
+            });
+
+            // Ponastavi aktivni kalkulator na čisto začetno stanje
+            const activeFrame = document.getElementById('iframe_' + currentTabKey);
+            if (activeFrame) {
+                try {
+                    activeFrame.contentWindow.location.reload();
+                } catch (e) {
+                    const baseSrc = activeFrame.getAttribute('src') || '';
+                    activeFrame.setAttribute('src', baseSrc);
+                }
+            }
         }
 
         function toggleTheme() {

@@ -2731,7 +2731,11 @@
         var g_basketSyncTimer = null;
         var g_basketStatusTimer = null;
         window.g_suppressBasketAutoSync = false;
-        localStorage.removeItem('petric_quote_basket');
+        try {
+            if (window === window.top) localStorage.removeItem('petric_quote_basket');
+            const savedBasket = localStorage.getItem('petric_quote_basket');
+            if (savedBasket) quoteBasket = JSON.parse(savedBasket) || [];
+        } catch (e) { quoteBasket = []; }
         renderBasket();
 
         var g_editedQuoteHTML = '';
@@ -8676,6 +8680,41 @@
                                     mtime: Date.now()
                                 });
                             }
+                            if (typeof renderSavedProjects === 'function') renderSavedProjects();
+                            let wordSavedName = await autoSaveQuoteWordToServer(suggestedName);
+                            const currYr = new Date().getFullYear();
+                            if (wordSavedName) {
+                                alert("✓ Shranjeno v srečko-server:\n\n• Kalkulacija (PONUDBE TEST):\n  " + suggestedName + "\n\n• Word ponudba (PONUDBE " + currYr + "):\n  " + wordSavedName);
+                            } else {
+                                alert("✓ Shranjeno v srečko-server (ponudbe test):\nDatoteka: " + suggestedName);
+                            }
+                        }
+                    }
+                } catch (srvErr) {
+                    console.log("Srečko-server save error:", srvErr);
+                }
+
+                if (btn) {
+                    const oldHTML = btn.innerHTML;
+                    btn.innerHTML = "✅ SHRANJENO";
+                    btn.style.background = "#10b981";
+                    setTimeout(() => {
+                        btn.innerHTML = oldHTML;
+                        btn.style.background = "#10b981";
+                    }, 2000);
+                }
+            } catch (err) { console.error("saveCurrentProject error:", err); }
+        }
+
+        window.g_serverFilterMode = 'all';
+
+        function setProjectFilterMode(mode) {
+            window.g_serverFilterMode = mode;
+            renderSavedProjects();
+        }
+
+        function getProjectCategoryInfo(p) {
+            const src = (p.source || p._source || '').toLowerCase();
             const fname = (p.file || p.name || '').toLowerCase();
             if (src.includes('tenovis') || fname.includes('tenovis') || fname.includes('_230') || fname.includes('_240')) {
                 return { type: 'tenovis', label: 'TENOVIS', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.15)', icon: '⚡' };
@@ -9013,6 +9052,14 @@
             setV('calc-cust-id', proj.custId);
             setV('calc-quote-number', proj.quoteNum || proj.offerNumber);
             setV('calc-customer-ref', proj.customerRef || '');
+            if (proj && Array.isArray(proj.quoteBasket)) {
+                quoteBasket = proj.quoteBasket;
+            } else {
+                quoteBasket = [];
+            }
+            g_activeBasketItemId = (proj && proj.activeBasketItemId) ? proj.activeBasketItemId : (quoteBasket.length > 0 ? quoteBasket[0].id : null);
+            try { localStorage.setItem('petric_quote_basket', JSON.stringify(quoteBasket)); } catch (e) {}
+            if (typeof renderBasket === 'function') renderBasket();
             setV('calc-customer-code', '');
             setV('calc-cust-email', proj.custEmail);
             setV('calc-cust-address', proj.custAddress);

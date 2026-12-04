@@ -3854,6 +3854,7 @@
 
         let quoteBasket = [];
         try {
+            if (window === window.top) localStorage.removeItem('petric_quote_basket');
             const savedBasket = localStorage.getItem('petric_quote_basket');
             if (savedBasket) quoteBasket = JSON.parse(savedBasket) || [];
         } catch (e) { quoteBasket = []; }
@@ -8553,6 +8554,37 @@
                 delBtn.style.borderRadius = '4px';
                 delBtn.title = 'Odstrani ta e-mail iz seznama stranke';
                 delBtn.onclick = (function (emailToDelete) {
+                    return function (e) {
+                        e.stopPropagation();
+                        if (confirm('Ali res želite odstraniti e-mail "' + emailToDelete + '" za stranko "' + custName + '"?')) {
+                            removeCustomerEmail(custKey, emailToDelete);
+                        }
+                    };
+                })(em);
+                delBtn.onmouseover = function () { this.style.background = '#ef4444'; this.style.color = '#ffffff'; };
+                delBtn.onmouseout = function () { this.style.background = 'transparent'; this.style.color = '#ef4444'; };
+                item.appendChild(delBtn);
+
+                item.onclick = (function (emailVal) {
+                    return function () {
+                        var emailInput = document.getElementById('calc-cust-email');
+                        if (emailInput) {
+                            emailInput.value = emailVal;
+                            if (typeof updateInputStyles === 'function') updateInputStyles(emailInput);
+                        }
+                        document.getElementById('email-dropdown-list').style.display = 'none';
+                        if (typeof saveCurrentCustomerContact === 'function') saveCurrentCustomerContact();
+                    };
+                })(em);
+
+                item.onmouseover = function () { if (!this.dataset.selected) this.style.background = "#334155"; };
+                item.onmouseout = function () { this.style.background = this.dataset.selected ? "rgba(16, 185, 129, 0.15)" : "transparent"; };
+                if (isSelected) item.dataset.selected = "true";
+
+                listDiv.appendChild(item);
+            }
+        }
+
         function removeCustomerEmail(custKey, emailToDelete) {
             try {
                 var contactsCache = JSON.parse(localStorage.getItem('petric_customer_contacts_cache') || '{}');
