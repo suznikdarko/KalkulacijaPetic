@@ -8446,4 +8446,965 @@
 
                 if (loadingEl) loadingEl.style.display = 'none';
             } catch (err) {
-...[truncated for diff preview]
+                if (err && (err.name === 'RenderingCancelledException' || (err.message && err.message.includes('cancelled')))) {
+                    return;
+                }
+                console.error("Napaka pri izrisu PDF:", err);
+                if (loadingEl) {
+                    loadingEl.style.display = 'block';
+                    loadingEl.innerHTML = `<div style="color:#f87171; text-align:center; padding:20px;">
+                        <p style="font-weight:bold; margin-bottom:8px;">Napaka pri izrisu PDF dokumenta: ${err.message}</p>
+                        <p style="font-size:0.85rem; color:#94a3b8; margin-bottom:12px;">Dokument lahko odprete neposredno v brskalniku ali prenesete na računalnik.</p>
+                        <div style="display:flex; justify-content:center; gap:10px;">
+                            <button type="button" onclick="setPdfViewerMode('native')" style="background:#2563eb; color:white; border:none; border-radius:6px; padding:8px 16px; font-weight:bold; cursor:pointer;">📄 Vgrajen brskalnik</button>
+                            <button type="button" onclick="openPdfInNewTab()" style="background:#4f46e5; color:white; border:none; border-radius:6px; padding:8px 16px; font-weight:bold; cursor:pointer;">↗ V novem zavihku</button>
+                            <button type="button" onclick="downloadAttachedPdf()" style="background:#0284c7; color:white; border:none; border-radius:6px; padding:8px 16px; font-weight:bold; cursor:pointer;">💾 Prenesi izvirni PDF</button>
+                        </div>
+                    </div>`;
+                }
+            }
+        }
+
+        function changePdfZoom(delta) {
+            let current = (typeof g_pdfZoomScale === 'number') ? g_pdfZoomScale : 1.5;
+            let next = Math.round((current + delta) * 10) / 10;
+            if (next < 0.4) next = 0.4;
+            if (next > 4.0) next = 4.0;
+            g_pdfZoomScale = next;
+            renderPdfDocument();
+        }
+
+        function setPdfZoomReadable() {
+            g_pdfZoomScale = 'readable';
+            renderPdfDocument();
+        }
+
+        function setPdfZoomFit() {
+            g_pdfZoomScale = 'fit';
+            renderPdfDocument();
+        }
+
+        function setPdfZoomPage() {
+            g_pdfZoomScale = 'page';
+            renderPdfDocument();
+        }
+
+        function setPdfZoom(val) {
+            g_pdfZoomScale = val;
+            renderPdfDocument();
+        }
+
+        function setPdfZoom100() {
+            setPdfZoom(1.0);
+        }
+
+        function openPdfInNewTab() {
+            if (!g_attachedPdf) return;
+            try {
+                let blob = null;
+                if (g_attachedPdf.arrayBuffer) {
+                    blob = new Blob([g_attachedPdf.arrayBuffer], { type: 'application/pdf' });
+                } else if (g_attachedPdf.dataUrl) {
+                    const base64 = g_attachedPdf.dataUrl.indexOf(',') >= 0 ? g_attachedPdf.dataUrl.split(',')[1] : g_attachedPdf.dataUrl;
+                    const bin = atob(base64);
+                    const bytes = new Uint8Array(bin.length);
+                    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                    blob = new Blob([bytes.buffer], { type: 'application/pdf' });
+                }
+                if (blob) {
+                    const blobUrl = URL.createObjectURL(blob);
+                    let win = null;
+                    try {
+                        if (window.top && window.top !== window) {
+                            win = window.top.open(blobUrl, '_blank');
+                        }
+                    } catch(e) {}
+                    if (!win) {
+                        window.open(blobUrl, '_blank');
+                    }
+                }
+            } catch(e) {
+                console.error("Napaka pri odpiranju PDF v novem zavihku:", e);
+                downloadAttachedPdf();
+            }
+        }
+
+        function downloadAttachedPdf(index) {
+            syncActiveAttachedPdf();
+            const target = (typeof index === 'number' && g_attachedPdfs[index]) ? g_attachedPdfs[index] : g_attachedPdf;
+            if (!target) return;
+
+            const a = document.createElement('a');
+            const fname = target.name || 'Dokument';
+            const lname = fname.toLowerCase();
+
+            if (target.dataUrl) {
+                a.href = target.dataUrl;
+            } else if (target.arrayBuffer) {
+                let mime = 'application/octet-stream';
+                if (lname.endsWith('.pdf')) mime = 'application/pdf';
+                else if (lname.endsWith('.xlsx')) mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                else if (lname.endsWith('.xls')) mime = 'application/vnd.ms-excel';
+                else if (lname.endsWith('.docx')) mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                else if (lname.endsWith('.doc')) mime = 'application/msword';
+                else if (lname.endsWith('.jpg') || lname.endsWith('.jpeg')) mime = 'image/jpeg';
+                else if (lname.endsWith('.png')) mime = 'image/png';
+                else if (lname.endsWith('.webp')) mime = 'image/webp';
+
+                const blob = new Blob([target.arrayBuffer], { type: mime });
+                a.href = URL.createObjectURL(blob);
+            }
+            a.download = fname;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
+        }
+
+        function openDocPreviewModal(index) {
+            syncActiveAttachedPdf();
+            const target = (typeof index === 'number' && g_attachedPdfs[index]) ? g_attachedPdfs[index] : g_attachedPdf;
+            if (!target) return;
+
+            let modal = document.getElementById('modal-doc-preview');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'modal-doc-preview';
+                modal.style.cssText = 'display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:1000010; justify-content:center; align-items:center; backdrop-filter:blur(4px);';
+                modal.innerHTML = `
+                    <div style="background:#0f172a; border:1px solid #334155; border-radius:12px; width:92%; max-width:1100px; height:85vh; display:flex; flex-direction:column; box-shadow:0 25px 50px -12px rgba(0,0,0,0.7); overflow:hidden;">
+                        <div style="padding:12px 18px; background:#1e293b; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; color:white;">
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <span id="doc-preview-icon" style="font-size:1.3rem;">📊</span>
+                                <span id="doc-preview-title" style="font-size:1rem; font-weight:bold; color:#f1f5f9; max-width:500px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Predogled datoteke</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <button type="button" id="doc-preview-dl-btn" style="background:#0284c7; color:white; border:none; border-radius:6px; padding:6px 14px; font-size:0.8rem; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:6px;">💾 Prenesi / Odpri</button>
+                                <button type="button" onclick="document.getElementById('modal-doc-preview').style.display='none'" style="background:#ef4444; color:white; border:none; border-radius:6px; padding:6px 14px; font-size:0.85rem; font-weight:bold; cursor:pointer;">✕ Zapri</button>
+                            </div>
+                        </div>
+                        <div id="doc-preview-sheets-bar" style="display:none; padding:8px 16px; background:#1e293b; border-bottom:1px solid #334155; gap:6px; overflow-x:auto;"></div>
+                        <div id="doc-preview-body" style="flex:1; padding:16px; overflow:auto; background:#0b1120; color:#e2e8f0; font-family:Inter, sans-serif;"></div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+            }
+
+            const fname = target.name || 'Dokument';
+            const lname = fname.toLowerCase();
+            const isExcel = lname.endsWith('.xlsx') || lname.endsWith('.xls');
+            const isWord = lname.endsWith('.docx') || lname.endsWith('.doc');
+            const isImage = lname.endsWith('.jpg') || lname.endsWith('.jpeg') || lname.endsWith('.png') || lname.endsWith('.webp');
+
+            document.getElementById('doc-preview-icon').textContent = isImage ? '🖼️' : (isExcel ? '📊' : (isWord ? '📝' : '📄'));
+            document.getElementById('doc-preview-title').textContent = fname;
+            document.getElementById('doc-preview-dl-btn').onclick = () => downloadAttachedPdf(index);
+
+            const sheetsBar = document.getElementById('doc-preview-sheets-bar');
+            const bodyEl = document.getElementById('doc-preview-body');
+            sheetsBar.innerHTML = '';
+            bodyEl.innerHTML = '';
+
+            if (isImage) {
+                sheetsBar.style.display = 'none';
+                const imgSrc = target.dataUrl || (target.arrayBuffer ? URL.createObjectURL(new Blob([target.arrayBuffer], { type: (lname.endsWith('.png') ? 'image/png' : 'image/jpeg') })) : '');
+                const dims = (target.widthMm && target.heightMm) ? ` (${target.widthMm} × ${target.heightMm} px)` : '';
+                bodyEl.innerHTML = `
+                    <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; min-height:450px; padding:10px;">
+                        <img src="${imgSrc}" style="max-width:100%; max-height:72vh; object-fit:contain; border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.5); border:1px solid #334155;" alt="${fname}">
+                        <div style="margin-top:12px; font-size:0.8rem; color:#94a3b8; font-weight:600;">🖼️ ${fname}${dims}</div>
+                    </div>
+                `;
+            } else if (isExcel && typeof XLSX !== 'undefined') {
+                try {
+                    let wb = null;
+                    if (target.arrayBuffer) {
+                        wb = XLSX.read(new Uint8Array(target.arrayBuffer), { type: 'array' });
+                    } else if (target.dataUrl) {
+                        const b64 = target.dataUrl.indexOf(',') >= 0 ? target.dataUrl.split(',')[1] : target.dataUrl;
+                        wb = XLSX.read(b64, { type: 'base64' });
+                    }
+
+                    if (wb && wb.SheetNames && wb.SheetNames.length > 0) {
+                        sheetsBar.style.display = wb.SheetNames.length > 1 ? 'flex' : 'none';
+                        
+                        function renderSheet(sheetName) {
+                            const ws = wb.Sheets[sheetName];
+                            if (!ws) return;
+                            const htmlTable = XLSX.utils.sheet_to_html(ws, { id: 'preview-table', editable: false });
+                            bodyEl.innerHTML = `
+                                <style>
+                                    #preview-table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
+                                    #preview-table th, #preview-table td { border: 1px solid #334155; padding: 6px 10px; }
+                                    #preview-table tr:first-child td { background: #1e293b; color: #38bdf8; font-weight: bold; position: sticky; top: 0; }
+                                    #preview-table tr:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
+                                    #preview-table tr:hover { background: rgba(59, 130, 246, 0.1); }
+                                </style>
+                                ${htmlTable}
+                            `;
+                        }
+
+                        wb.SheetNames.forEach((sName, sIdx) => {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.textContent = sName;
+                            btn.style.cssText = (sIdx === 0) ? 'background:#059669; color:white; border:none; border-radius:4px; padding:4px 10px; font-size:0.75rem; font-weight:bold; cursor:pointer;' : 'background:#334155; color:#cbd5e1; border:none; border-radius:4px; padding:4px 10px; font-size:0.75rem; cursor:pointer;';
+                            btn.onclick = () => {
+                                Array.from(sheetsBar.children).forEach(c => {
+                                    c.style.background = '#334155';
+                                    c.style.color = '#cbd5e1';
+                                });
+                                btn.style.background = '#059669';
+                                btn.style.color = 'white';
+                                renderSheet(sName);
+                            };
+                            sheetsBar.appendChild(btn);
+                        });
+
+                        renderSheet(wb.SheetNames[0]);
+                    } else {
+                        bodyEl.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8;">Ni najdenih delovnih listov v tem zvezku.</div>';
+                    }
+                } catch(e) {
+                    bodyEl.innerHTML = `<div style="padding:20px; color:#f87171;">Napaka pri branju Excel datoteke: ${e.message}</div>`;
+                }
+            } else if (target.text) {
+                sheetsBar.style.display = 'none';
+                bodyEl.innerHTML = `<pre style="white-space: pre-wrap; font-family: monospace; font-size: 0.85rem; color: #cbd5e1; line-height: 1.5;">${target.text}</pre>`;
+            } else {
+                sheetsBar.style.display = 'none';
+                bodyEl.innerHTML = `
+                    <div style="padding:40px; text-align:center;">
+                        <div style="font-size:2rem; margin-bottom:10px;">📄</div>
+                        <div style="font-weight:bold; font-size:1.1rem; margin-bottom:8px;">${fname}</div>
+                        <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:16px;">Za ogled ali urejanje te datoteke kliknite spodnji gumb za prenos.</p>
+                        <button type="button" onclick="downloadAttachedPdf(${index})" style="background:#0284c7; color:white; border:none; border-radius:6px; padding:8px 18px; font-size:0.9rem; font-weight:bold; cursor:pointer;">💾 Prenesi in odpri v računalniku</button>
+                    </div>
+                `;
+            }
+
+            modal.style.display = 'flex';
+        }
+
+        if (!window._pasteImageListenerAttached) {
+            window._pasteImageListenerAttached = true;
+            window.addEventListener('paste', function(e) {
+                const activeTag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toLowerCase() : '';
+                if (activeTag === 'input' || activeTag === 'textarea') return;
+                const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+                if (!items) return;
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type && items[i].type.indexOf('image') !== -1) {
+                        const blob = items[i].getAsFile();
+                        if (blob) {
+                            const now = new Date();
+                            const timeStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + '_' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0') + String(now.getSeconds()).padStart(2, '0');
+                            const ext = blob.type.includes('png') ? '.png' : '.jpg';
+                            const fakeFile = new File([blob], 'slika_' + timeStr + ext, { type: blob.type });
+                            handlePdfFileUpload({ target: { files: [fakeFile] } });
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updatePdfViewerSelector() {
+            const selector = document.getElementById('pdf-viewer-selector');
+            const filenameEl = document.getElementById('pdf-viewer-filename');
+            const prevBtn = document.getElementById('pdf-viewer-prev-btn');
+            const nextBtn = document.getElementById('pdf-viewer-next-btn');
+
+            syncActiveAttachedPdf();
+
+            if (selector) {
+                selector.innerHTML = '';
+                if (!g_attachedPdfs || g_attachedPdfs.length <= 1) {
+                    selector.style.display = 'none';
+                    if (filenameEl) {
+                        filenameEl.textContent = g_attachedPdf ? (g_attachedPdf.name || 'Dokument.pdf') : 'Ni dokumenta';
+                        filenameEl.style.display = 'inline-block';
+                    }
+                } else {
+                    if (filenameEl) filenameEl.style.display = 'none';
+                    selector.style.display = 'inline-block';
+                    g_attachedPdfs.forEach((p, idx) => {
+                        const opt = document.createElement('option');
+                        opt.value = idx;
+                        opt.textContent = `${idx + 1}/${g_attachedPdfs.length}: ${p.name || 'Dokument ' + (idx + 1)}`;
+                        if (idx === g_currentPdfIndex) opt.selected = true;
+                        selector.appendChild(opt);
+                    });
+                }
+            }
+            if (prevBtn) prevBtn.style.display = (g_attachedPdfs && g_attachedPdfs.length > 1) ? 'inline-flex' : 'none';
+            if (nextBtn) nextBtn.style.display = (g_attachedPdfs && g_attachedPdfs.length > 1) ? 'inline-flex' : 'none';
+        }
+
+        function switchPdfInViewer(index) {
+            if (index >= 0 && index < g_attachedPdfs.length) {
+                g_currentPdfIndex = index;
+                g_attachedPdf = g_attachedPdfs[index];
+                g_currentPdfDoc = null;
+                updatePdfViewerSelector();
+                updatePdfBadge();
+                if (g_pdfViewerMode === 'native') {
+                    renderPdfNativeIframe();
+                } else {
+                    renderPdfDocument();
+                }
+            }
+        }
+
+        function switchPdfNext() {
+            if (g_attachedPdfs && g_attachedPdfs.length > 1) {
+                let nextIdx = (g_currentPdfIndex + 1) % g_attachedPdfs.length;
+                switchPdfInViewer(nextIdx);
+            }
+        }
+
+        function switchPdfPrev() {
+            if (g_attachedPdfs && g_attachedPdfs.length > 1) {
+                let prevIdx = (g_currentPdfIndex - 1 + g_attachedPdfs.length) % g_attachedPdfs.length;
+                switchPdfInViewer(prevIdx);
+            }
+        }
+
+        function openPdfViewerModal(index) {
+            if (typeof index === 'number' && g_attachedPdfs[index]) {
+                g_currentPdfIndex = index;
+                g_attachedPdf = g_attachedPdfs[index];
+            }
+            syncActiveAttachedPdf();
+            if (!g_attachedPdf || (!g_attachedPdf.dataUrl && !g_attachedPdf.arrayBuffer)) {
+                alert("Ni naloženega PDF dokumenta za ogled.");
+                return;
+            }
+            const modal = document.getElementById('modal-pdf-viewer');
+            updatePdfViewerSelector();
+            if (modal) {
+                modal.style.display = 'flex';
+                g_currentPdfDoc = null;
+                setPdfViewerLayout(g_pdfViewerLayout || 'side');
+                setPdfViewerMode('native');
+                initPdfViewerResizer();
+            }
+        }
+
+        function closePdfViewerModal() {
+            cancelPdfRenderTasks();
+            const modal = document.getElementById('modal-pdf-viewer');
+            if (modal) modal.style.display = 'none';
+            const scrollContainer = document.getElementById('pdf-viewer-scroll-container');
+            if (scrollContainer) {
+                const oldPages = scrollContainer.querySelectorAll('.pdf-page-wrapper');
+                oldPages.forEach(el => el.remove());
+            }
+            const frame = document.getElementById('pdf-viewer-native-frame');
+            if (frame) frame.src = 'about:blank';
+            if (g_pdfNativeBlobUrl) {
+                try { URL.revokeObjectURL(g_pdfNativeBlobUrl); } catch(e){}
+                g_pdfNativeBlobUrl = null;
+            }
+            g_currentPdfDoc = null;
+        }
+
+        var g_resizerInitialized = false;
+        function initPdfViewerResizer() {
+            if (g_resizerInitialized) return;
+            const resizer = document.getElementById('pdf-viewer-resizer');
+            const modal = document.getElementById('modal-pdf-viewer');
+            const iframe = document.getElementById('pdf-viewer-native-frame');
+            if (!resizer || !modal) return;
+            g_resizerInitialized = true;
+
+            let isResizing = false;
+
+            resizer.addEventListener('mousedown', (e) => {
+                if (g_pdfViewerLayout !== 'side') return;
+                isResizing = true;
+                if (iframe) iframe.style.pointerEvents = 'none';
+                document.body.style.cursor = 'ew-resize';
+                document.body.style.userSelect = 'none';
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isResizing) return;
+                const newWidth = Math.max(380, Math.min(window.innerWidth - 250, window.innerWidth - e.clientX));
+                g_pdfViewerWidth = newWidth + 'px';
+                modal.style.width = g_pdfViewerWidth;
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (!isResizing) return;
+                isResizing = false;
+                if (iframe) iframe.style.pointerEvents = 'auto';
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            });
+        }
+
+        // Povečava/pomanjšava s kolescem miške (Ctrl + Wheel)
+        window.addEventListener('DOMContentLoaded', () => {
+            const sc = document.getElementById('pdf-viewer-scroll-container');
+            if (sc) {
+                sc.addEventListener('wheel', (e) => {
+                    if (e.ctrlKey) {
+                        e.preventDefault();
+                        if (e.deltaY < 0) {
+                            changePdfZoom(0.15);
+                        } else {
+                            changePdfZoom(-0.15);
+                        }
+                    }
+                }, { passive: false });
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            const modal = document.getElementById('modal-pdf-viewer');
+            if (modal && modal.style.display === 'flex' && g_pdfZoomScale === 'fit') {
+                if (window._pdfResizeTimer) clearTimeout(window._pdfResizeTimer);
+                window._pdfResizeTimer = setTimeout(() => {
+                    renderPdfDocument();
+                }, 250);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const dataModal = document.getElementById('modal-pdf-data-confirm');
+                if (dataModal && dataModal.style.display === 'flex') {
+                    closePdfDataModal();
+                } else {
+                    closePdfViewerModal();
+                }
+            }
+        });
+
+        // --- EMAIL STRANKE / POVPRAŠEVANJE LOGIKA ---
+        function openEmailModal() {
+            const modal = document.getElementById('email-modal-overlay');
+            if (modal) {
+                modal.style.display = 'flex';
+                 updateEmailBadge();
+                const content = document.getElementById('calc-email-content');
+                if (content && !content.value.trim()) {
+                    setTimeout(() => content.focus(), 50);
+                }
+            }
+        }
+
+        function closeEmailModal() {
+            const modal = document.getElementById('email-modal-overlay');
+            if (modal) modal.style.display = 'none';
+             updateEmailBadge();
+        }
+
+        function onEmailFieldChanged() {
+            const text = document.getElementById('calc-email-content')?.value || '';
+            const charCountEl = document.getElementById('email-char-count');
+            if (charCountEl) {
+                charCountEl.textContent = text.length + ' znakov';
+            }
+        }
+
+        function saveEmailModalData() {
+             updateEmailBadge();
+            const statusEl = document.getElementById('email-modal-status');
+            if (statusEl) {
+                statusEl.textContent = '✓ Sporočilo uspešno shranjeno v kalkulaciji!';
+                setTimeout(() => {
+                    if (statusEl) statusEl.textContent = '';
+                    closeEmailModal();
+                }, 400);
+            } else {
+                closeEmailModal();
+            }
+        }
+
+        function removeAttachedEmail() {
+            if (confirm('Ali res želite odstraniti shranjeno e-pošto iz te kalkulacije?')) {
+                const ids = ['calc-email-content', 'calc-email-subject', 'calc-email-sender', 'calc-email-date'];
+                ids.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
+                });
+                 updateEmailBadge();
+            }
+        }
+
+        function clearEmailForm() {
+            if (confirm('Ali želite počistiti vsa polja e-pošte?')) {
+                const ids = ['calc-email-content', 'calc-email-subject', 'calc-email-sender', 'calc-email-date'];
+                ids.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
+                });
+                onEmailFieldChanged();
+            }
+        }
+
+        function updateEmailBadge() {
+            const text = document.getElementById('calc-email-content')?.value || '';
+            const subject = document.getElementById('calc-email-subject')?.value || '';
+            const sender = document.getElementById('calc-email-sender')?.value || '';
+            const badge = document.getElementById('attached-email-badge');
+            const summaryEl = document.getElementById('attached-email-summary');
+            const onEmailBtn = document.getElementById('btn-open-email-modal');
+
+            if (badge && summaryEl) {
+                if (text.trim() || subject.trim()) {
+                    let label = subject.trim() || sender.trim() || 'E-pošta stranke';
+                    if (label.length > 25) label = label.substring(0, 23) + '...';
+                    summaryEl.textContent = label;
+                    badge.style.display = 'inline-flex';
+                    if (onEmailBtn) onEmailBtn.style.display = 'none';
+                } else {
+                    badge.style.display = 'none';
+                    if (onEmailBtn) onEmailBtn.style.display = 'inline-flex';
+                }
+            }
+            onEmailFieldChanged();
+        }
+
+        async function pasteEmailFromClipboard() {
+            try {
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    const text = await navigator.clipboard.readText();
+                    if (text) {
+                        const contentEl = document.getElementById('calc-email-content');
+                        if (contentEl) {
+                            contentEl.value = text;
+                            autoParseEmailHeaders(text);
+                            onEmailFieldChanged();
+                        }
+                    }
+                } else {
+                    alert('Uporabite bližnjico Ctrl+V za prilepitev besedila v polje.');
+                }
+            } catch (e) {
+                console.warn('Clipboard read failed:', e);
+                alert('Za prilepitev kliknite v polje z vsebino in pritisnite Ctrl+V.');
+            }
+        }
+
+        function handleEmailDrop(event) {
+            event.preventDefault();
+            const el = document.getElementById('calc-email-content');
+            if (el) {
+                el.style.borderColor = '#475569';
+                el.style.background = '#0f172a';
+            }
+            if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+                readEmailFile(event.dataTransfer.files[0]);
+            } else if (event.dataTransfer) {
+                const text = event.dataTransfer.getData('text');
+                if (text && el) {
+                    el.value = text;
+                    autoParseEmailHeaders(text);
+                    onEmailFieldChanged();
+                }
+            }
+        }
+
+        function handleEmailFileSelect(event) {
+            const file = event.target.files && event.target.files[0];
+            if (file) {
+                readEmailFile(file);
+            }
+        }
+
+        function readEmailFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result || '';
+                const contentEl = document.getElementById('calc-email-content');
+                if (contentEl) {
+                    contentEl.value = text;
+                    autoParseEmailHeaders(text);
+                    onEmailFieldChanged();
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function autoParseEmailHeaders(text) {
+            if (!text) return;
+            const subjMatch = text.match(/(?:Subject|Zadeva|Predmet):\s*(.+)/i);
+            if (subjMatch && subjMatch[1]) {
+                const subjEl = document.getElementById('calc-email-subject');
+                if (subjEl && !subjEl.value) subjEl.value = subjMatch[1].trim();
+            }
+            const fromMatch = text.match(/(?:From|Od|Pošiljatelj|Posiljatelj):\s*(.+)/i);
+            if (fromMatch && fromMatch[1]) {
+                const fromEl = document.getElementById('calc-email-sender');
+                if (fromEl && !fromEl.value) fromEl.value = fromMatch[1].trim();
+            }
+            const dateMatch = text.match(/(?:Date|Datum):\s*(.+)/i);
+            if (dateMatch && dateMatch[1]) {
+                const dateEl = document.getElementById('calc-email-date');
+                if (dateEl && !dateEl.value) dateEl.value = dateMatch[1].trim();
+            }
+        }
+
+        function extractDataFromEmail() {
+            const text = document.getElementById('calc-email-content')?.value || '';
+            if (!text.trim()) {
+                alert('Najprej prilepite ali vnesite besedilo e-pošte!');
+                return;
+            }
+
+            let extracted = [];
+
+            // 1. Stranka / Pošiljatelj
+            const fromEl = document.getElementById('calc-email-sender')?.value || '';
+            const custInput = document.getElementById('calc-customer');
+            if (fromEl && custInput && !custInput.value) {
+                let cleanCust = fromEl.replace(/<.*?>/, '').trim();
+                extracted.push(`• Stranka: ${cleanCust}`);
+            }
+
+            // 2. Količina / Naklada
+            const qtyMatch = text.match(/(?:naklada|količina|kolicina|kosov|kom|kol|qty|kosa|kos)[\s:]*([0-9\.\s]+)/i);
+            let parsedQty = null;
+            if (qtyMatch && qtyMatch[1]) {
+                let q = qtyMatch[1].replace(/\./g, '').replace(/\s/g, '');
+                if (parseInt(q) > 0) {
+                    parsedQty = parseInt(q);
+                    extracted.push(`• Količina: ${parsedQty.toLocaleString('de-DE')} kos`);
+                }
+            }
+
+            // 3. Format / Dimenzije
+            const dimMatch = text.match(/([0-9]+(?:[\.,][0-9]+)?)\s*[xX*×]\s*([0-9]+(?:[\.,][0-9]+)?)\s*(?:mm|cm)?/);
+            let parsedW = null, parsedH = null;
+            if (dimMatch && dimMatch[1] && dimMatch[2]) {
+                parsedW = parseFloat(dimMatch[1].replace(',', '.'));
+                parsedH = parseFloat(dimMatch[2].replace(',', '.'));
+                if (parsedW > 0 && parsedH > 0) {
+                    extracted.push(`• Format: ${parsedW} x ${parsedH} mm`);
+                }
+            }
+
+            if (extracted.length === 0) {
+                if (confirm('Sistem ni zaznal točnih številčnih parametrov. Ali želite besedilo maila dodati v polje "Pripombe / posebnosti"?')) {
+                    const notesEl = document.getElementById('calc-notes');
+                    if (notesEl) {
+                        notesEl.value = (notesEl.value ? notesEl.value + '\n\n' : '') + text;
+                    }
+                }
+                return;
+            }
+
+            const msg = "Zaznani podatki iz sporočila:\n\n" + extracted.join('\n') + "\n\nAli želite te podatke samodejno prenesti v polja kalkulacije in pripombe?";
+            if (confirm(msg)) {
+                if (fromEl && custInput && !custInput.value) {
+                    custInput.value = fromEl.replace(/<.*?>/, '').trim();
+                }
+                if (parsedQty) {
+                    const qtyInput = document.getElementById('calc-quantities');
+                    if (qtyInput) qtyInput.value = parsedQty;
+                }
+                if (parsedW && parsedH) {
+                    const wInput = document.getElementById('width');
+                    const hInput = document.getElementById('height');
+                    if (wInput && hInput) {
+                        wInput.value = parsedW;
+                        hInput.value = parsedH;
+                    }
+                }
+                const notesEl = document.getElementById('calc-notes');
+                if (notesEl && !notesEl.value.trim()) {
+                    notesEl.value = "Povpraševanje:\n" + text.substring(0, 300) + (text.length > 300 ? '...' : '');
+                }
+                if (typeof calculate === 'function') calculate();
+                alert('Podatki uspešno preneseni v kalkulacijo!');
+            }
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                closeEmailModal();
+            }
+        });
+
+        window.onload = function () {
+            autoConnectFolder();
+            updateCustomerDatalist();
+            try {  updateEmailBadge(); } catch (e) { console.error(e); }
+            if (typeof renderBasket === 'function') renderBasket();
+            if (typeof calculate === 'function') calculate();
+        };
+
+        window.exportToFile = saveProjectToFile;
+    </script>
+
+    
+    <!-- MODAL ZA PRENOS PODATKOV IZ PDF -->
+    <div id="modal-pdf-data-confirm" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.85); backdrop-filter:blur(8px); z-index:1000005; justify-content:center; align-items:center;">
+        <div style="background:#0f172a; border:2px solid #8b5cf6; border-radius:16px; width:95%; max-width:850px; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 25px 50px rgba(0,0,0,0.9); overflow:hidden;">
+            <div style="padding:1rem 1.4rem; background:linear-gradient(135deg, #1e293b, #3b0764); border-bottom:1px solid rgba(255,255,255,0.1); display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="margin:0; color:#c084fc; font-size:1.15rem; display:flex; align-items:center; gap:0.6rem;">
+                    📄 Prebrani podatki iz PDF naročila / povpraševanja
+                </h3>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" onclick="openPdfViewerModal()" style="background:#3b82f6; color:white; border:none; border-radius:6px; padding:6px 12px; font-size:0.8rem; font-weight:bold; cursor:pointer;">👁️ Poglej izvorni PDF</button>
+                    <button type="button" onclick="closePdfDataModal()" style="background:none; border:none; color:#94a3b8; font-size:1.5rem; cursor:pointer; font-weight:bold;">&times;</button>
+                </div>
+            </div>
+            
+            <div style="padding:1.2rem; flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:1.2rem; color:#e2e8f0; font-size:0.88rem;">
+                <div style="background:rgba(139, 92, 246, 0.15); border:1px solid rgba(139, 92, 246, 0.4); border-radius:10px; padding:10px 14px; color:#d8b4fe;">
+                    💡 <strong>Navodilo:</strong> Preverite razpoznane podatke. Označite ali uredite vrednosti, ki jih želite avtomatsko prenesti v glavo kalkulacije.
+                </div>
+
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:1rem;">
+                    <!-- Stranka -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#60a5fa;">
+                            <input type="checkbox" id="pdf-chk-customer" checked style="width:16px; height:16px;"> Stranka / Naročnik
+                        </label>
+                        <input type="text" id="pdf-val-customer" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Naziv izdeka -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#60a5fa;">
+                            <input type="checkbox" id="pdf-chk-project-name" checked style="width:16px; height:16px;"> Naziv artikla / Izdelek
+                        </label>
+                        <input type="text" id="pdf-val-project-name" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Številka ponudbe -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#34d399;">
+                            <input type="checkbox" id="pdf-chk-quote-num" checked style="width:16px; height:16px;"> Številka ponudbe
+                        </label>
+                        <input type="text" id="pdf-val-quote-num" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Številka D.N. -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#34d399;">
+                            <input type="checkbox" id="pdf-chk-dn-num" checked style="width:16px; height:16px;"> Številka D.N.
+                        </label>
+                        <input type="text" id="pdf-val-dn-num" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Šifra stranke -->
+                    <div style="display:none; background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#fbbf24;">
+                            <input type="checkbox" id="pdf-chk-cust-code" style="width:16px; height:16px;"> Šifra stranke
+                        </label>
+                        <input type="text" id="pdf-val-cust-code" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Šifra izdelka -->
+                    <div style="display:none; background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#fbbf24;">
+                            <input type="checkbox" id="pdf-chk-product-code" style="width:16px; height:16px;"> Šifra izdelka
+                        </label>
+                        <input type="text" id="pdf-val-product-code" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Količina -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#f472b6;">
+                            <input type="checkbox" id="pdf-chk-qty" checked style="width:16px; height:16px;"> Količina / Naklada (kos)
+                        </label>
+                        <input type="text" id="pdf-val-qty" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Format (Š x V) -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#f472b6;">
+                            <input type="checkbox" id="pdf-chk-format" checked style="width:16px; height:16px;"> Format Tiskovine (mm)
+                        </label>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="number" id="pdf-val-fmt-w" placeholder="Širina (mm)" style="flex:1; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                            <span>x</span>
+                            <input type="number" id="pdf-val-fmt-h" placeholder="Višina (mm)" style="flex:1; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                        </div>
+                    </div>
+
+                    <!-- Rok izdelave -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#a7f3d0;">
+                            <input type="checkbox" id="pdf-chk-deadline" checked style="width:16px; height:16px;"> Rok dobave / izdelave
+                        </label>
+                        <input type="text" id="pdf-val-deadline" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+
+                    <!-- Pakiranje -->
+                    <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#a7f3d0;">
+                            <input type="checkbox" id="pdf-chk-packaging" checked style="width:16px; height:16px;"> Pakiranje
+                        </label>
+                        <input type="text" id="pdf-val-packaging" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white;" />
+                    </div>
+                </div>
+
+                <!-- Opombe / Izsek besedila -->
+                <div style="background:#1e293b; padding:10px 14px; border-radius:10px; border:1px solid #334155; display:flex; flex-direction:column; gap:6px;">
+                    <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#cbd5e1;">
+                        <input type="checkbox" id="pdf-chk-notes" checked style="width:16px; height:16px;"> Vnesite celotno besedilo iz PDF v Opombe
+                    </label>
+                    <textarea id="pdf-val-notes" rows="4" style="width:100%; padding:7px; border-radius:6px; background:#0f172a; border:1px solid #475569; color:white; font-family:monospace; font-size:0.8rem; resize:vertical;"></textarea>
+                </div>
+            </div>
+
+            <div style="padding:1rem 1.4rem; background:#1e293b; border-top:1px solid rgba(255,255,255,0.1); display:flex; justify-content:space-between; align-items:center;">
+                <button type="button" onclick="closePdfDataModal()" style="padding:8px 16px; background:#475569; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Prekliči</button>
+                <button type="button" onclick="applyParsedPdfData()" style="padding:10px 24px; background:linear-gradient(135deg, #10b981, #059669); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:1rem; box-shadow:0 4px 15px rgba(16,185,129,0.4);">
+                    ✅ VNESI PODATKE V KALKULACIJO
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL / STRANSKI PREGLEDOVALNIK PDF DOKUMENTA -->
+    <div id="modal-pdf-viewer" style="display:none; position:fixed; top:0; right:0; width:52%; height:100vh; background:#0f172a; z-index:999999; flex-direction:column; overflow:hidden; font-family:'Inter',sans-serif; border-left:3px solid #3b82f6; box-shadow:-15px 0 50px rgba(0,0,0,0.85);">
+        <!-- Vlečnik za poljubno širino (Resizer) -->
+        <div id="pdf-viewer-resizer" style="position:absolute; left:0; top:0; width:6px; height:100%; cursor:ew-resize; background:rgba(59,130,246,0.35); z-index:1000; transition:background 0.2s;" title="Povlecite levo ali desno za poljubno širino okna" onmouseover="this.style.background='#3b82f6'" onmouseout="this.style.background='rgba(59,130,246,0.35)'"></div>
+
+        <!-- HEADER / TOOLBAR -->
+        <div style="padding:10px 14px; background:#1e293b; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center; color:white; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:1.05rem; font-weight:bold; color:#60a5fa; display:flex; align-items:center; gap:6px;">📄 Izvirni PDF</span>
+                <button type="button" id="pdf-viewer-prev-btn" onclick="switchPdfPrev()" title="Prejšnji PDF dokument" style="display:none; background:#334155; color:white; border:none; border-radius:4px; padding:3px 8px; cursor:pointer; font-weight:bold; font-size:0.75rem;">◀</button>
+                <select id="pdf-viewer-selector" onchange="switchPdfInViewer(parseInt(this.value))" style="display:none; background:#0f172a; color:#38bdf8; border:1px solid #38bdf8; border-radius:6px; padding:3px 8px; font-size:0.8rem; font-weight:bold; max-width:230px;"></select>
+                <button type="button" id="pdf-viewer-next-btn" onclick="switchPdfNext()" title="Naslednji PDF dokument" style="display:none; background:#334155; color:white; border:none; border-radius:4px; padding:3px 8px; cursor:pointer; font-weight:bold; font-size:0.75rem;">▶</button>
+                <span id="pdf-viewer-filename" style="background:#0f172a; padding:3px 10px; border-radius:6px; font-size:0.82rem; color:#cbd5e1; border:1px solid #475569; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                <span id="pdf-viewer-pages-info" style="font-size:0.8rem; color:#94a3b8;"></span>
+            </div>
+
+            <!-- PREKLOP STRANSKI / POLNI POGLED + HITRE ŠIRINE -->
+            <div style="display:flex; align-items:center; gap:4px; background:#0f172a; padding:3px 6px; border-radius:8px; border:1px solid #334155;">
+                <button type="button" id="btn-layout-side" onclick="setPdfViewerLayout('side')" title="Stranski pogled ob kalkulaciji (kalkulacija ostane vidna na levi)" style="background:#2563eb; color:white; border:none; border-radius:5px; padding:4px 8px; font-size:0.75rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;">🌓 Ob kalkulaciji</button>
+                <div id="pdf-width-presets" style="display:flex; gap:2px;">
+                    <button type="button" onclick="setPdfViewerLayout('side', '40%')" title="Širina 40%" style="background:#1e293b; color:#94a3b8; border:none; border-radius:4px; padding:3px 6px; font-size:0.7rem; font-weight:600; cursor:pointer;">40%</button>
+                    <button type="button" onclick="setPdfViewerLayout('side', '52%')" title="Širina 50%" style="background:#1e293b; color:#94a3b8; border:none; border-radius:4px; padding:3px 6px; font-size:0.7rem; font-weight:600; cursor:pointer;">50%</button>
+                    <button type="button" onclick="setPdfViewerLayout('side', '65%')" title="Širina 65%" style="background:#1e293b; color:#94a3b8; border:none; border-radius:4px; padding:3px 6px; font-size:0.7rem; font-weight:600; cursor:pointer;">65%</button>
+                </div>
+                <button type="button" id="btn-layout-full" onclick="setPdfViewerLayout('full')" title="Celozaslonski pogled (100% širina)" style="background:transparent; color:#94a3b8; border:none; border-radius:5px; padding:4px 8px; font-size:0.75rem; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:4px;">⬛ Cel zaslon</button>
+            </div>
+
+            <!-- GUMBI ZA AKCIJE -->
+            <div style="display:flex; align-items:center; gap:6px;">
+                <button type="button" onclick="openPdfInNewTab()" title="Odpri izvirni PDF v novem zavihku brskalnika ali na drugem zaslonu" style="background:#4f46e5; color:white; border:none; border-radius:6px; padding:5px 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:4px;">↗ V novem zavihku</button>
+                <button type="button" onclick="reopenPdfDataModal()" title="Ponovno preveri in samodejno prenesi polja iz PDF v kalkulacijo" style="background:linear-gradient(135deg, #8b5cf6, #7c3aed); color:white; border:none; border-radius:6px; padding:5px 10px; font-size:0.78rem; font-weight:bold; cursor:pointer; display:flex; align-items:center; gap:4px;">⚡ Samodejni prenos</button>
+                <button type="button" onclick="downloadAttachedPdf()" title="Prenesi izvirno PDF datoteko" style="background:#0284c7; color:white; border:none; border-radius:6px; padding:5px 8px; font-size:0.78rem; font-weight:bold; cursor:pointer;">💾</button>
+                <button type="button" onclick="closePdfViewerModal()" title="Zapri stransko okno (Esc)" style="background:#ef4444; color:white; border:none; border-radius:6px; padding:5px 12px; font-size:0.8rem; font-weight:bold; cursor:pointer;">✕</button>
+            </div>
+        </div>
+
+        <!-- OPOZORILO / NAVODILO ZA KOPIRANJE V PONUDBO -->
+        <div id="pdf-native-tip" style="background:rgba(30, 41, 59, 0.95); border-bottom:1px solid #334155; padding:6px 14px; font-size:0.78rem; color:#cbd5e1; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <span style="display:flex; align-items:center; gap:6px;">
+                <span style="color:#38bdf8; font-weight:bold;">💡 KOPIRANJE V PONUDBO:</span> 
+                V dokumentu spodaj z miško označite želeno besedilo in pritisnite <kbd style="background:#0f172a; padding:1px 6px; border-radius:4px; border:1px solid #475569; font-weight:bold; color:#60a5fa;">Ctrl + C</kbd>, nato ga prilepite (<kbd style="background:#0f172a; padding:1px 6px; border-radius:4px; border:1px solid #475569; font-weight:bold; color:#60a5fa;">Ctrl + V</kbd>) v polje kalkulacije na levi.
+            </span>
+            <span style="font-size:0.73rem; color:#94a3b8; font-weight:600;">100% izvirni PDF brez popačenj</span>
+        </div>
+
+        <!-- VGRAJENI BRSKALNIŠKI IFRAME NAČIN POGLEDA (GLAVNI IN PRIVZETI) -->
+        <div id="pdf-viewer-iframe-mode" style="flex:1; width:100%; height:100%; display:flex; flex-direction:column; background:#0b1120;">
+            <iframe id="pdf-viewer-native-frame" src="about:blank" style="width:100%; height:100%; border:none; background:#1e293b;" title="Vgrajeni PDF pregledovalnik"></iframe>
+        </div>
+
+        <!-- CANVAS NAČIN POGLEDA (REZERVNI) -->
+        <div id="pdf-viewer-canvas-mode" style="flex:1; width:100%; height:100%; display:none; flex-direction:column; overflow:hidden;">
+            <div id="pdf-viewer-scroll-container" style="flex:1; background:#0b1120; overflow:auto; display:flex; flex-direction:column; align-items:center; gap:20px; padding:24px; position:relative;">
+                <div id="pdf-viewer-loading" style="display:none; color:#cbd5e1; font-size:1rem; margin-top:60px; background:#1e293b; padding:16px 28px; border-radius:12px; border:1px solid #334155; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+                    ⏳ Nalaganje in izrisovanje PDF dokumenta...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ZA E-POŠTO STRANKE -->
+    <div id="email-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); z-index: 99999; justify-content: center; align-items: center;">
+        <div style="background: #1e293b; border: 1px solid #3b82f6; border-radius: 12px; width: 850px; max-width: 95vw; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7); overflow: hidden; font-family: 'Inter', sans-serif;">
+            
+            <!-- MODAL HEADER -->
+            <div style="padding: 14px 20px; background: #0f172a; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 1.25rem;">✉️</span>
+                    <div>
+                        <h3 style="margin: 0; color: #f8fafc; font-size: 1.05rem; font-weight: 700;">E-pošta / Povpraševanje stranke</h3>
+                        <p style="margin: 0; color: #94a3b8; font-size: 0.75rem;">Prilepite sporočilo ali uvozite datoteko – shrani se neposredno v kalkulacijo</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeEmailModal()" style="background: none; border: none; color: #94a3b8; font-size: 1.25rem; cursor: pointer; padding: 4px 8px; border-radius: 6px;" title="Zapri (Esc)">✕</button>
+            </div>
+
+            <!-- MODAL TOOLBAR -->
+            <div style="padding: 10px 20px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <button type="button" onclick="pasteEmailFromClipboard()" style="background: #2563eb; color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;" title="Prilepi iz odložišča">
+                    📋 Prilepi iz odložišča
+                </button>
+                <button type="button" onclick="document.getElementById('email-file-input').click()" style="background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;" title="Uvozi datoteko sporočila">
+                    📂 Uvozi datoteko (.eml, .txt, .msg)
+                </button>
+                <input type="file" id="email-file-input" accept=".eml,.txt,.msg,.log" style="display:none;" onchange="handleEmailFileSelect(event)">
+                <button type="button" onclick="extractDataFromEmail()" style="background: #8b5cf6; color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;" title="Poskusi samodejno izluščiti podatke o stranki, nakladi, formatu...">
+                    ⚡ Izlušči podatke v kalkulacijo
+                </button>
+                <button type="button" onclick="clearEmailForm()" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; border-radius: 6px; padding: 6px 10px; font-size: 0.8rem; cursor: pointer;" title="Počisti vsa polja e-pošte">
+                    🧹 Počisti
+                </button>
+            </div>
+
+            <!-- MODAL CONTENT / FORM -->
+            <div style="padding: 16px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px;">
+                
+                <!-- METADATA ROW -->
+                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px;">
+                    <div>
+                        <label for="calc-email-subject" style="display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 600; margin-bottom: 4px;">Zadeva (Subject):</label>
+                        <input type="text" id="calc-email-subject" placeholder="Npr. Povpraševanje za kuverte..." style="width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; padding: 6px 10px; font-size: 0.85rem;" oninput="onEmailFieldChanged()">
+                    </div>
+                    <div>
+                        <label for="calc-email-sender" style="display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 600; margin-bottom: 4px;">Pošiljatelj / Email:</label>
+                        <input type="text" id="calc-email-sender" placeholder="ime@stranka.si" style="width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; padding: 6px 10px; font-size: 0.85rem;" oninput="onEmailFieldChanged()">
+                    </div>
+                    <div>
+                        <label for="calc-email-date" style="display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 600; margin-bottom: 4px;">Datum maila:</label>
+                        <input type="text" id="calc-email-date" placeholder="07. 10. 2026" style="width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #f8fafc; padding: 6px 10px; font-size: 0.85rem;" oninput="onEmailFieldChanged()">
+                    </div>
+                </div>
+
+                <!-- EMAIL BODY TEXTAREA / DROP ZONE -->
+                <div style="flex: 1; display: flex; flex-direction: column;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                        <label for="calc-email-content" style="font-size: 0.75rem; color: #94a3b8; font-weight: 600;">Vsebina e-pošte / sporočila:</label>
+                        <span id="email-char-count" style="font-size: 0.72rem; color: #64748b;">0 znakov</span>
+                    </div>
+                    <textarea id="calc-email-content" placeholder="Prilepite celotno sporočilo (Ctrl+V) ali povlecite .eml / .txt datoteko sem..." rows="12"
+                        style="width: 100%; box-sizing: border-box; flex: 1; min-height: 250px; background: #0f172a; border: 1.5px dashed #475569; border-radius: 8px; color: #e2e8f0; padding: 12px; font-family: 'Segoe UI', Inter, sans-serif; font-size: 0.85rem; line-height: 1.5; resize: vertical;"
+                        oninput="onEmailFieldChanged()"
+                        ondragover="event.preventDefault(); this.style.borderColor='#3b82f6'; this.style.background='#1e293b';"
+                        ondragleave="this.style.borderColor='#475569'; this.style.background='#0f172a';"
+                        ondrop="handleEmailDrop(event)"></textarea>
+                </div>
+            </div>
+
+            <!-- MODAL FOOTER -->
+            <div style="padding: 12px 20px; background: #0f172a; border-top: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
+                <div id="email-modal-status" style="font-size: 0.8rem; color: #10b981; font-weight: 600;"></div>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="closeEmailModal()" style="background: #334155; color: #e2e8f0; border: none; border-radius: 6px; padding: 8px 16px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">
+                        Zapri
+                    </button>
+                    <button type="button" onclick="saveEmailModalData()" style="background: linear-gradient(135deg, #0284c7, #2563eb); color: white; border: none; border-radius: 6px; padding: 8px 18px; font-size: 0.85rem; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(2,132,199,0.3);">
+                        💾 Shrani v kalkulacijo
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+    <script src="datalist_dropdown.js"></script>
+</body>
+</html>
