@@ -1164,12 +1164,20 @@
                         <div
                             style="flex: 1; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; padding: 10px; text-align: center;">
                             <input type="number" id="calc-print-allowance-leaves" placeholder="Vpiši dodatek..."
-                                oninput="g_editedWorkOrderHTML = ''; updateCustomDocsPreview();"
+                                oninput="g_editedWorkOrderHTML = ''; updateCustomDocsPreview(); if(typeof updateBlokSourceCutSheets==='function') updateBlokSourceCutSheets();"
                                 style="width: 100%; text-align: center;  font-weight: bold; border: none; background: transparent;  color: #ffffff;"
                                 title="Vpiši dodatek za tisk (vidno na D.N., ne vpliva na izračun cene)">
                             <div
                                 style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-top: 5px;">
                                 Dodatne pole tiskarju</div>
+                        </div>
+                        <div
+                            style="flex: 1; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 8px; padding: 10px; text-align: center;">
+                            <div id="res-sheets-leaves-cut"
+                                style="font-size: 1.25rem; font-weight: bold; color: #34d399; padding: 5px;">- pol</div>
+                            <div id="res-sheets-leaves-cut-sub"
+                                style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-top: 5px;">
+                                Pol za razrez</div>
                         </div>
                     </div>
                 </div>
@@ -1189,12 +1197,20 @@
                         <div
                             style="flex: 1; background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.3); border-radius: 8px; padding: 10px; text-align: center;">
                             <input type="number" id="calc-print-allowance-cover" placeholder="Vpiši dodatek..."
-                                oninput="g_editedWorkOrderHTML = ''; updateCustomDocsPreview();"
+                                oninput="g_editedWorkOrderHTML = ''; updateCustomDocsPreview(); if(typeof updateBlokSourceCutSheets==='function') updateBlokSourceCutSheets();"
                                 style="width: 100%; text-align: center;  font-weight: bold; border: none; background: transparent;  color: #ffffff;"
                                 title="Vpiši dodatek za tisk (vidno na D.N., ne vpliva na izračun cene)">
                             <div
                                 style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-top: 5px;">
                                 Dodatne pole tiskarju</div>
+                        </div>
+                        <div
+                            style="flex: 1; background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.4); border-radius: 8px; padding: 10px; text-align: center;">
+                            <div id="res-sheets-cover-cut"
+                                style="font-size: 1.25rem; font-weight: bold; color: #fda4af; padding: 5px;">- pol</div>
+                            <div id="res-sheets-cover-cut-sub"
+                                style="font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-top: 5px;">
+                                Pol za razrez</div>
                         </div>
                     </div>
                 </div>
@@ -3867,6 +3883,40 @@
         var prevQuoteATHTML = null;
         var prevDNHTML = null;
 
+        function updateBlokSourceCutSheets() {
+            const netL = window._lastBlokNetSheetsL || 0;
+            const yieldL = Math.max(1, window._lastBlokSourceYieldL || parseFloat(document.getElementById('calc-source-yield')?.value) || 1);
+            const wasteL = parseFloat(document.getElementById('calc-paper-waste-leaves')?.value) || 0;
+            const allowL = parseFloat(document.getElementById('calc-print-allowance-leaves')?.value) || 0;
+            const extraL = wasteL + allowL;
+            const cutElL = document.getElementById('res-sheets-leaves-cut');
+            const cutSubL = document.getElementById('res-sheets-leaves-cut-sub');
+            if (cutElL) {
+                const totalL = netL > 0 ? (netL + extraL) : 0;
+                const cutL = totalL > 0 ? Math.ceil(totalL / yieldL) : 0;
+                cutElL.innerText = cutL > 0 ? (cutL.toLocaleString('sl-SI') + ' pol') : '- pol';
+                if (cutSubL) cutSubL.innerText = cutL > 0
+                    ? `Pol za razrez (${yieldL} iz pole${extraL > 0 ? ', +' + extraL + ' dod.' : ''})`
+                    : 'Pol za razrez';
+            }
+
+            const netC = window._lastBlokNetSheetsC || 0;
+            const yieldC = Math.max(1, window._lastBlokSourceYieldC || parseFloat(document.getElementById('calc-source-cover-yield')?.value) || 1);
+            const wasteC = parseFloat(document.getElementById('calc-paper-waste-cover')?.value) || 0;
+            const allowC = parseFloat(document.getElementById('calc-print-allowance-cover')?.value) || 0;
+            const extraC = wasteC + allowC;
+            const cutElC = document.getElementById('res-sheets-cover-cut');
+            const cutSubC = document.getElementById('res-sheets-cover-cut-sub');
+            if (cutElC) {
+                const totalC = netC > 0 ? (netC + extraC) : 0;
+                const cutC = totalC > 0 ? Math.ceil(totalC / yieldC) : 0;
+                cutElC.innerText = cutC > 0 ? (cutC.toLocaleString('sl-SI') + ' pol') : '- pol';
+                if (cutSubC) cutSubC.innerText = cutC > 0
+                    ? `Pol za razrez (${yieldC} iz pole${extraC > 0 ? ', +' + extraC + ' dod.' : ''})`
+                    : 'Pol za razrez';
+            }
+        }
+
         function updateCustomDocsPreview() {
             var container = document.getElementById('custom-docs-preview');
             if (!container) return;
@@ -4378,6 +4428,9 @@
                 let sourceYieldL = drawSourceLayoutCanvas('canvas-source-leaves', sw, sh, bestSheet.w, bestSheet.h, '#3b82f6');
                 setV('calc-source-yield', sourceYieldL);
                 setT('res-source-yield-info', `Izkoristek: ${sourceYieldL} x`);
+                window._lastBlokNetSheetsL = sheetsNeededLeaves;
+                window._lastBlokSourceYieldL = Math.max(1, sourceYieldL || 1);
+                if (typeof updateBlokSourceCutSheets === 'function') updateBlokSourceCutSheets();
             } else {
                 if (document.getElementById('stats')) document.getElementById('stats').style.display = 'none';
                 if (document.getElementById('sheets-allowance-container')) document.getElementById('sheets-allowance-container').style.display = 'none';
@@ -4544,6 +4597,9 @@
                     let sourceYieldC = drawSourceLayoutCanvas('canvas-source-cover', swc, shc, cBestSheet.w, cBestSheet.h, '#f43f5e');
                     setV('calc-source-cover-yield', sourceYieldC);
                     setT('res-source-cover-yield-info', `Izkoristek: ${sourceYieldC} x`);
+                    window._lastBlokNetSheetsC = sheetsNeededCover;
+                    window._lastBlokSourceYieldC = Math.max(1, sourceYieldC || 1);
+                    if (typeof updateBlokSourceCutSheets === 'function') updateBlokSourceCutSheets();
                 } else {
                     const esC = document.getElementById('empty-state-cover');
                     if (esC) {
@@ -5416,6 +5472,7 @@
                 let totalSheetsNeededLeaves = sheetsNeededLeaves + wasteL;
                 let totalSheetsNeededCover = sheetsNeededCover + wasteC;
                 let totalSheetsNeeded = totalSheetsNeededLeaves + totalSheetsNeededCover;
+                if (typeof updateBlokSourceCutSheets === 'function') updateBlokSourceCutSheets();
 
                 // 1. MATERIAL
                 let pPrice = parseLocaleFloat(document.getElementById('calc-paper-price')?.value, 0);
