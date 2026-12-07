@@ -1755,6 +1755,21 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- Trda vezava tuja usluga -->
+                            <div class="finish-item" id="row-finish-trdavezava">
+                                <label style="display:flex; align-items:center; gap:0.5rem; font-weight:bold; margin: 0;">
+                                    <input type="checkbox" id="f-trdavezava-active" onchange="toggleFinishRow('trdavezava')">
+                                    Trda vezava (tuja)
+                                </label>
+                                <div class="form-group" style="margin:0;">
+                                    <label><small>Priprava (€)</small></label>
+                                    <input type="number" id="f-trdavezava-prep" value="0.00" step="0.01" onchange="calculatePrice()">
+                                </div>
+                                <div class="form-group" style="margin:0;">
+                                    <label><small>Cena/kos (€)</small></label>
+                                    <input type="number" id="f-trdavezava-kos" value="0.00" step="0.01" onchange="calculatePrice()">
+                                </div>
+                            </div>
                             <!-- UV tuja usluga -->
                             <div class="finish-item" id="row-finish-uv">
                                 <label style="display:flex; align-items:center; gap:0.5rem; font-weight:bold; margin: 0;">
@@ -2463,6 +2478,7 @@
             }
             if (isChecked('f-tool-active')) list.push('Orodje');
             if (isChecked('f-zasek-grafotehna-active')) list.push('Grafotehna');
+            if (isChecked('f-trdavezava-active')) list.push('Trda vezava (tuja)');
             if (isChecked('f-uv-active')) {
                 const uvSidesEl = document.getElementById('f-uv-sides');
                 const uvSides = uvSidesEl ? uvSidesEl.value : '1/0';
@@ -2611,6 +2627,7 @@
                         tool: { active: gc('f-tool-active'), cost: gv('f-tool-cost') },
                         zasekGrafotehna: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
                         zasek: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
+                        trdaVezava: { active: gc('f-trdavezava-active'), prep: gv('f-trdavezava-prep'), kos: gv('f-trdavezava-kos') },
                         uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
                         uv2: { active: gc('f-uv2-active'), prep: gv('f-uv2-prep'), per1000: gv('f-uv2-per1000'), sides: gv('f-uv2-sides'), type: gv('f-uv2-type'), format: gv('f-uv2-format'), extraWaste: gv('f-uv2-extra-waste') },
                         personalization: { active: gc('f-personalization-active'), sides: gv('f-personalization-sides'), price: gv('f-personalization-price'), qty: gv('f-personalization-qty'), split: gv('f-personalization-split') },
@@ -5726,6 +5743,11 @@
                 let zKlise = parseFloat((document.getElementById('f-zasek-grafotehna-klise')?.value || '').replace(',', '.')) || 0;
                 totalFinishCost += (zPrice * qty) + (zSheetPrice * sheetsNeeded) + zTotal + zKlise;
             }
+            if (document.getElementById('f-trdavezava-active') && document.getElementById('f-trdavezava-active').checked) {
+                let tvPrep = parseFloat((document.getElementById('f-trdavezava-prep').value || '').replace(',', '.')) || 0;
+                let tvKos = parseFloat((document.getElementById('f-trdavezava-kos').value || '').replace(',', '.')) || 0;
+                totalFinishCost += tvPrep + (qty * tvKos);
+            }
             if (document.getElementById('f-uv-active').checked) {
                 let uPrep = parseFloat(document.getElementById('f-uv-prep').value.replace(',', '.')) || 0;
                 let uP1000 = parseFloat(document.getElementById('f-uv-per1000').value.replace(',', '.')) || 0;
@@ -6121,6 +6143,17 @@
                     name: 'Grafotehna',
                     cost: zCost,
                     breakdown: zBreakdownParts.join(' + ')
+                });
+            }
+            if (document.getElementById('f-trdavezava-active') && document.getElementById('f-trdavezava-active').checked) {
+                let tvPrep = parseFloat((document.getElementById('f-trdavezava-prep').value || '').replace(',', '.')) || 0;
+                let tvKos = parseFloat((document.getElementById('f-trdavezava-kos').value || '').replace(',', '.')) || 0;
+                let tvWork = qty * tvKos;
+                let tvCost = tvPrep + tvWork;
+                details.finish.items.push({
+                    name: 'Trda vezava (tuja)',
+                    cost: tvCost,
+                    breakdown: `Priprava: ${formatPrice(tvPrep)} | Delo: ${formatPrice(tvWork)}`
                 });
             }
             if (document.getElementById('f-uv-active').checked) {
@@ -8426,7 +8459,8 @@
                             tool: { active: gc('f-tool-active'), cost: gv('f-tool-cost') },
                             zasekGrafotehna: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
                             zasek: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
-                            uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
+                            trdaVezava: { active: gc('f-trdavezava-active'), prep: gv('f-trdavezava-prep'), kos: gv('f-trdavezava-kos') },
+                        uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
                             uv2: { active: gc('f-uv2-active'), prep: gv('f-uv2-prep'), per1000: gv('f-uv2-per1000'), sides: gv('f-uv2-sides'), type: gv('f-uv2-type'), format: gv('f-uv2-format'), extraWaste: gv('f-uv2-extra-waste') },
                             personalization: { active: gc('f-personalization-active'), sides: gv('f-personalization-sides'), price: gv('f-personalization-price'), qty: gv('f-personalization-qty'), split: gv('f-personalization-split') },
                             lam: { active: gc('f-lam-active'), type: gv('f-lam-type'), sides: gv('f-lam-sides'), per1000: gv('f-lam-per1000'), prep: gv('f-lam-prep') },
@@ -8693,7 +8727,8 @@
                             tool: { active: gc('f-tool-active'), cost: gv('f-tool-cost') },
                             zasekGrafotehna: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
                             zasek: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
-                            uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
+                            trdaVezava: { active: gc('f-trdavezava-active'), prep: gv('f-trdavezava-prep'), kos: gv('f-trdavezava-kos') },
+                        uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
                             uv2: { active: gc('f-uv2-active'), prep: gv('f-uv2-prep'), per1000: gv('f-uv2-per1000'), sides: gv('f-uv2-sides'), type: gv('f-uv2-type'), format: gv('f-uv2-format'), extraWaste: gv('f-uv2-extra-waste') },
                             personalization: { active: gc('f-personalization-active'), sides: gv('f-personalization-sides'), price: gv('f-personalization-price'), qty: gv('f-personalization-qty'), split: gv('f-personalization-split') },
                             lam: { active: gc('f-lam-active'), type: gv('f-lam-type'), sides: gv('f-lam-sides'), per1000: gv('f-lam-per1000'), prep: gv('f-lam-prep') },
@@ -9803,7 +9838,7 @@
                 if (inp.finish) {
                     const f = inp.finish;
                     // First reset optional finishing checkboxes
-                    ['cilinder', 'ril', 'zgibanje', 'tool', 'zasek-grafotehna', 'lepljenje', 'spiral', 'extra', 'dodatna-dela', 'uv', 'uv2', 'personalization', 'lam', 'delivery', 'del-fixed'].forEach(t => {
+                    ['cilinder', 'ril', 'zgibanje', 'tool', 'zasek-grafotehna', 'lepljenje', 'spiral', 'extra', 'dodatna-dela', 'trdavezava', 'uv', 'uv2', 'personalization', 'lam', 'delivery', 'del-fixed'].forEach(t => {
                         setV('f-' + t + '-active', false, true);
                         if (typeof toggleFinishRow === 'function') toggleFinishRow(t);
                     });
@@ -9929,6 +9964,14 @@
                         setV('f-zasek-grafotehna-total', zg.total !== undefined ? zg.total : '0.00');
                         setV('f-zasek-grafotehna-klise', zg.klise !== undefined ? zg.klise : '0.00');
                         toggleFinishRow('zasek-grafotehna');
+                    }
+
+                    const tvItem = f.trdaVezava;
+                    if (tvItem) {
+                        setV('f-trdavezava-active', tvItem.active, true);
+                        if (tvItem.prep !== undefined) setV('f-trdavezava-prep', tvItem.prep);
+                        if (tvItem.kos !== undefined) setV('f-trdavezava-kos', tvItem.kos);
+                        toggleFinishRow('trdavezava');
                     }
 
                     const uvItem = f.uv;
@@ -10174,6 +10217,7 @@
                             tool: { active: document.getElementById('f-tool-active').checked, cost: document.getElementById('f-tool-cost').value },
                             zasekGrafotehna: { active: document.getElementById('f-zasek-grafotehna-active') ? document.getElementById('f-zasek-grafotehna-active').checked : false, price: document.getElementById('f-zasek-grafotehna-price') ? document.getElementById('f-zasek-grafotehna-price').value : 0.05, sheetPrice: document.getElementById('f-zasek-grafotehna-sheet-price') ? document.getElementById('f-zasek-grafotehna-sheet-price').value : '0.00', total: document.getElementById('f-zasek-grafotehna-total') ? document.getElementById('f-zasek-grafotehna-total').value : '0.00', klise: document.getElementById('f-zasek-grafotehna-klise') ? document.getElementById('f-zasek-grafotehna-klise').value : '0.00' },
                             zasek: { active: document.getElementById('f-zasek-grafotehna-active') ? document.getElementById('f-zasek-grafotehna-active').checked : false, price: document.getElementById('f-zasek-grafotehna-price') ? document.getElementById('f-zasek-grafotehna-price').value : 0.05, sheetPrice: document.getElementById('f-zasek-grafotehna-sheet-price') ? document.getElementById('f-zasek-grafotehna-sheet-price').value : '0.00', total: document.getElementById('f-zasek-grafotehna-total') ? document.getElementById('f-zasek-grafotehna-total').value : '0.00', klise: document.getElementById('f-zasek-grafotehna-klise') ? document.getElementById('f-zasek-grafotehna-klise').value : '0.00' },
+                            trdaVezava: { active: document.getElementById('f-trdavezava-active') ? document.getElementById('f-trdavezava-active').checked : false, prep: document.getElementById('f-trdavezava-prep') ? document.getElementById('f-trdavezava-prep').value : '0.00', kos: document.getElementById('f-trdavezava-kos') ? document.getElementById('f-trdavezava-kos').value : '0.00' },
                             uv: { active: document.getElementById('f-uv-active').checked, prep: document.getElementById('f-uv-prep').value, per1000: document.getElementById('f-uv-per1000').value, sides: document.getElementById('f-uv-sides') ? document.getElementById('f-uv-sides').value : '1/0', type: document.getElementById('f-uv-type') ? document.getElementById('f-uv-type').value : 'manual' },
                             uv2: { active: document.getElementById('f-uv2-active') ? document.getElementById('f-uv2-active').checked : false, prep: document.getElementById('f-uv2-prep') ? document.getElementById('f-uv2-prep').value : 90, per1000: document.getElementById('f-uv2-per1000') ? document.getElementById('f-uv2-per1000').value : 25, sides: document.getElementById('f-uv2-sides') ? document.getElementById('f-uv2-sides').value : '1/0', type: document.getElementById('f-uv2-type') ? document.getElementById('f-uv2-type').value : 'manual' },
                             personalization: { active: document.getElementById('f-personalization-active') ? document.getElementById('f-personalization-active').checked : false, price: document.getElementById('f-personalization-price') ? document.getElementById('f-personalization-price').value : 0.03, qty: document.getElementById('f-personalization-qty') ? document.getElementById('f-personalization-qty').value : '', split: document.getElementById('f-personalization-split') ? document.getElementById('f-personalization-split').value : 'auto' },
@@ -10630,6 +10674,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                         .replace(/Vrvice/gi, 'Schnüre')
                         .replace(/Ročno delo/gi, 'Handarbeit')
                         .replace(/Orodje/gi, 'Stanzen mit Werkzeug')
+                        .replace(/Trda vezava \(tuja\)/gi, 'Hardcover-Bindung (extern)')
                         .replace(/UV lak/gi, 'UV-Lack')
                         .replace(/Plastifikacija/gi, 'Cellophanierung')
                         .replace(/Dostava/gi, 'Lieferung');
@@ -11364,6 +11409,14 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 finishingRowsHtml += `
                     <tr>
                         <td style="width: 15%;">Grafotehna:</td>
+                        <td style="width: 35%;"></td>
+                        <td style="width: 50%; text-align: right;" class="bold">/</td>
+                    </tr>`;
+            }
+            if (isChecked('f-trdavezava-active')) {
+                finishingRowsHtml += `
+                    <tr>
+                        <td style="width: 15%;">Trda vezava (tuja):</td>
                         <td style="width: 35%;"></td>
                         <td style="width: 50%; text-align: right;" class="bold">/</td>
                     </tr>`;
