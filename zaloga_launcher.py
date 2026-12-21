@@ -12,11 +12,11 @@ import save_server
 from petric_launcher import inject_shared_zaloga_state
 
 PORT = 8096
-ZALOGA_HTML = "ZALOGA_MATERIALA v30.html"
+ZALOGA_CANDIDATES = ("ZALOGA_MATERIALA v32.html", "ZALOGA_MATERIALA v30.html")
 
 
-def get_zaloga_dir():
-    """Find the folder containing ZALOGA_MATERIALA v30.html."""
+def get_zaloga_target():
+    """Find the folder and filename containing ZALOGA_MATERIALA v32.html (or v30 fallback)."""
     if getattr(sys, "frozen", False):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     else:
@@ -29,16 +29,17 @@ def get_zaloga_dir():
         r"\\server-2012\Srecko\DARKO\KalkulacijaPetric",
         r"C:\DARKO\KalkulacijaPetric",
     ]
-    for path in candidates:
-        try:
-            if path and os.path.isfile(os.path.join(path, ZALOGA_HTML)):
-                return os.path.abspath(path)
-        except Exception:
-            pass
-    return exe_dir
+    for fname in ZALOGA_CANDIDATES:
+        for path in candidates:
+            try:
+                if path and os.path.isfile(os.path.join(path, fname)):
+                    return os.path.abspath(path), fname
+            except Exception:
+                pass
+    return exe_dir, ZALOGA_CANDIDATES[0]
 
 
-ZALOGA_DIR = get_zaloga_dir()
+ZALOGA_DIR, ZALOGA_HTML = get_zaloga_target()
 
 mimetypes.add_type("text/html; charset=utf-8", ".html")
 mimetypes.add_type("application/javascript; charset=utf-8", ".js")
@@ -62,7 +63,8 @@ class ZalogaHandler(save_server.SaveHandler):
             with open(full_path, "rb") as f:
                 data = f.read()
 
-            if os.path.basename(full_path).lower() == ZALOGA_HTML.lower():
+            bname = os.path.basename(full_path).lower()
+            if bname.startswith("zaloga_materiala") and bname.endswith(".html"):
                 data = inject_shared_zaloga_state(data)
 
             self.send_response(200)

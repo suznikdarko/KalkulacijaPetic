@@ -14494,7 +14494,10 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             const materials = (seed && seed.materials) || [];
             const baseMovements = (seed && seed.movements) || [];
             const newMovements = (stateMovs && Array.isArray(stateMovs.newMovements)) ? stateMovs.newMovements : [];
-            const allMovs = baseMovements.concat(newMovements);
+            const movChanges = (stateMovs && stateMovs.movementChanges && typeof stateMovs.movementChanges === 'object' && !Array.isArray(stateMovs.movementChanges)) ? stateMovs.movementChanges : {};
+            const allMovs = baseMovements.concat(newMovements)
+                .filter(x => !(x && x.id !== undefined && movChanges[x.id] && movChanges[x.id].deleted))
+                .map(x => (x && x.id !== undefined && movChanges[x.id] && movChanges[x.id].record) ? movChanges[x.id].record : x);
 
             const rollover = (yState && yState.rollovers && yState.activeYear) ? yState.rollovers[String(yState.activeYear)] : null;
             const invFinalized = !!(invState && invState.finalized);
@@ -14751,9 +14754,9 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     }
                 }
 
-                // 3. Rezervno (če je pola2.html odprta samostojno zunaj PETRIČ.KALKULACIJE2): preberemo ZALOGA_MATERIALA v30.html
+                // 3. Rezervno (če je pola2.html odprta samostojno zunaj PETRIČ.KALKULACIJE2): preberemo ZALOGA_MATERIALA v32.html
                 if (!loaded) {
-                    const candidateFiles = ['ZALOGA_MATERIALA v30.html', 'zaloga2.html'];
+                    const candidateFiles = ['ZALOGA_MATERIALA v32.html', 'ZALOGA_MATERIALA v30.html', 'zaloga2.html'];
                     for (const cPath of candidateFiles) {
                         try {
                             const localRes = await fetch(cPath + '?t=' + Date.now());
@@ -14797,7 +14800,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 if (userTriggered && !loaded) {
                     const confirmManual = confirm(
                         "Trenutne zaloge iz zavihka ZALOGA ni bilo mogoče samodejno prebrati.\n\n" +
-                        "Ali želite ročno izbrati datoteko ZALOGA_MATERIALA v30.html?"
+                        "Ali želite ročno izbrati datoteko ZALOGA_MATERIALA v32.html?"
                     );
                     if (confirmManual) {
                         loadStockFile();
@@ -14902,7 +14905,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
         function parseAndSaveExcelStock(buffer) {
             try {
                 if (typeof XLSX === 'undefined') {
-                    alert("Za branje Excel (.xlsx) datotek je potreben spletni modul XLSX.\n\nProsimo izberite datoteko 'ZALOGA_MATERIALA v30.html' ali JSON.");
+                    alert("Za branje Excel (.xlsx) datotek je potreben spletni modul XLSX.\n\nProsimo izberite datoteko 'ZALOGA_MATERIALA v32.html' ali JSON.");
                     return;
                 }
                 const wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
@@ -15007,7 +15010,18 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     return;
                 }
                 let data = JSON.parse(content);
-                // Varnostna kopija nove zaloge v30: { version: 'v30', state, ... }
+                // Varnostna kopija nove zaloge v32 / v30
+                if (data && Array.isArray(data.newMovements)) {
+                    localStorage.setItem('zaloga_materiala_v1', JSON.stringify({
+                        newMovements: data.newMovements,
+                        movementChanges: (data.movementChanges && typeof data.movementChanges === 'object') ? data.movementChanges : {}
+                    }));
+                    if (Array.isArray(data.customMaterials)) localStorage.setItem('zaloga_custom_materials_v1', JSON.stringify(data.customMaterials));
+                    if (data.yearState) localStorage.setItem('zaloga_year_state_v1', JSON.stringify(data.yearState));
+                    if (data.inventory) localStorage.setItem('zaloga_inventory_v1', JSON.stringify(data.inventory));
+                    refreshStockData(true);
+                    return;
+                }
                 if (data && data.state && Array.isArray(data.state.newMovements)) {
                     localStorage.setItem('zaloga_materiala_v1', JSON.stringify(data.state));
                     if (data.yearState) localStorage.setItem('zaloga_year_state_v1', JSON.stringify(data.yearState));

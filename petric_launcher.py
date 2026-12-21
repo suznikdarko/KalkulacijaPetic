@@ -50,7 +50,7 @@ mimetypes.add_type("image/svg+xml", ".svg")
 
 
 def inject_shared_zaloga_state(html_bytes):
-    """Inject window.__SHARED_MODE__ and server-backed store into ZALOGA_MATERIALA v30.html."""
+    """Inject window.__SHARED_MODE__ and server-backed store into ZALOGA_MATERIALA HTML."""
     try:
         with save_server._ZALOGA_STORE_LOCK:
             store_data, mtime, store_path = save_server.load_zaloga_store()
@@ -99,7 +99,8 @@ class LauncherHandler(save_server.SaveHandler):
             with open(full_path, "rb") as f:
                 data = f.read()
 
-            if os.path.basename(full_path).lower() == "zaloga_materiala v30.html":
+            bname = os.path.basename(full_path).lower()
+            if bname.startswith("zaloga_materiala") and bname.endswith(".html"):
                 data = inject_shared_zaloga_state(data)
 
             self.send_response(200)
