@@ -6804,7 +6804,7 @@
 
 
 
-        function getBossLogic(front, back, isObrat, isSV, qty, mutPlates, mType, grammage) {
+        function getBossLogic(front, back, isObrat, isSV, qty, mutPlates, mType, grammage, mutNum = 1) {
 
             if (front === 0 && back === 0) return null;
 
@@ -6812,7 +6812,7 @@
 
             let basicPlates = front + (isObrat ? 0 : back);
 
-            let mutMultiplier = (mutPlates > 0 && basicPlates > 0) ? (mutPlates / basicPlates) : 0;
+            let mutMultiplier = (mutNum > 0 && mutPlates > 0 && basicPlates > 0) ? (mutNum * (mutPlates / basicPlates)) : 0;
 
             let bossTable = null;
             let mTables = mType ? getBossTables(mType) : null;
@@ -6882,13 +6882,9 @@
             s = Math.min(Math.round(s), 6100);
             w = Math.round(w);
 
-            if (mutMultiplier > 0) {
-                if (colorMode === '4/OB') w += mutMultiplier * 400;
-                else if (colorMode === '4/4') w += mutMultiplier * 2400;
-                else w += mutMultiplier * w;
-            }
+            let mutWaste = (mutMultiplier > 0) ? Math.round(mutMultiplier * w) : 0;
 
-            return { speed: s, waste: w };
+            return { speed: s, waste: w, mutWaste: mutWaste };
         }
 
         function onPaperPackToggle(comp) {
@@ -7097,6 +7093,7 @@
                 let mPassesL = 1;
                 let printHoursL = 0;
 
+                let mutNumL = parseInt(document.getElementById('calc-mut-num-leaves')?.value) || 0;
                 let mutPlatesL = parseInt(document.getElementById('calc-mut-plates-leaves').value) || 0;
 
 
@@ -7118,6 +7115,7 @@
                 let mPassesC = 1;
                 let printHoursC = 0;
 
+                let mutNumC = parseInt(document.getElementById('calc-mut-num-cover')?.value) || 0;
                 let mutPlatesC = parseInt(document.getElementById('calc-mut-plates-cover').value) || 0;
 
 
@@ -7130,7 +7128,7 @@
 
                 mTypeL = document.getElementById('calc-machine-type-leaves')?.value || 'S4';
                 let pwL = parseFloat(document.getElementById('calc-paper-weight')?.value) || 80;
-                let bossL = getBossLogic(frontL, backL, isObratL, isSVL, totalItemsForm, mutPlatesL, mTypeL, pwL);
+                let bossL = getBossLogic(frontL, backL, isObratL, isSVL, totalItemsForm, mutPlatesL, mTypeL, pwL, mutNumL);
                 let manualWasteL = parseFloat(document.getElementById('calc-paper-waste-leaves-manual')?.value);
                 if (!isNaN(manualWasteL) && manualWasteL >= 0) {
                     wasteL = manualWasteL;
@@ -7141,14 +7139,14 @@
                     if (document.getElementById('calc-paper-waste-leaves')) document.getElementById('calc-paper-waste-leaves').value = wasteL;
                     if (document.getElementById('calc-machine-speed-leaves')) document.getElementById('calc-machine-speed-leaves').value = machineProfiles['digital'].speed;
                 } else if (bossL) {
-                    wasteL = Math.ceil(bossL.waste * wasteMultiplierL);
+                    wasteL = Math.ceil(bossL.waste * wasteMultiplierL) + (bossL.mutWaste || 0);
                     if (document.getElementById('calc-paper-waste-leaves')) document.getElementById('calc-paper-waste-leaves').value = wasteL;
                     if (document.getElementById('calc-machine-speed-leaves')) document.getElementById('calc-machine-speed-leaves').value = bossL.speed;
                 }
 
                 mTypeC = document.getElementById('calc-machine-type-cover')?.value || 'S4';
                 let pwC = parseFloat(document.getElementById('calc-cardboard-weight')?.value) || 250;
-                let bossC = getBossLogic(frontC, backC, isObratC, isSVC, totalItemsForm, mutPlatesC, mTypeC, pwC);
+                let bossC = getBossLogic(frontC, backC, isObratC, isSVC, totalItemsForm, mutPlatesC, mTypeC, pwC, mutNumC);
                 let manualWasteC = parseFloat(document.getElementById('calc-paper-waste-cover-manual')?.value);
                 if (!isNaN(manualWasteC) && manualWasteC >= 0) {
                     wasteC = manualWasteC;
@@ -7159,7 +7157,7 @@
                     if (document.getElementById('calc-paper-waste-cover')) document.getElementById('calc-paper-waste-cover').value = wasteC;
                     if (document.getElementById('calc-machine-speed-cover')) document.getElementById('calc-machine-speed-cover').value = machineProfiles['digital'].speed;
                 } else if (bossC) {
-                    wasteC = Math.ceil(bossC.waste);
+                    wasteC = Math.ceil(bossC.waste) + (bossC.mutWaste || 0);
                     if (document.getElementById('calc-paper-waste-cover')) document.getElementById('calc-paper-waste-cover').value = wasteC;
                     if (document.getElementById('calc-machine-speed-cover')) document.getElementById('calc-machine-speed-cover').value = bossC.speed;
                 }
