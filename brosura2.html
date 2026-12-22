@@ -14216,125 +14216,6 @@
             } catch (e) { alert("Napaka pri pripravi montažnega lista: " + e.message); }
         }
 
-        function getWorkOrderHTML() {
-            const qtyStr = document.getElementById('quantity').value || '0';
-            const qtyArr = qtyStr.split(',').map(x => parseFloat(x.trim().replace(/\./g, ''))).filter(x => !isNaN(x) && x > 0);
-            const q = qtyArr[0] || 0;
-
-            let customer = document.getElementById('calc-customer').value || "Ni vpisano";
-            let customerCode = document.getElementById('calc-customer-code') ? document.getElementById('calc-customer-code').value : "";
-            let custAddress = document.getElementById('calc-cust-address').value || "";
-            let custEmail = document.getElementById('calc-cust-email') ? document.getElementById('calc-cust-email').value : "";
-            let deliveryAddress = document.getElementById('calc-delivery-address') ? document.getElementById('calc-delivery-address').value : "";
-            let quoteNum = document.getElementById('calc-quote-number').value || "";
-            let product = document.getElementById('calc-project-name').value || "Ni vpisano";
-
-            let leavesVal = (document.getElementById('calc-leaves') ? document.getElementById('calc-leaves').value : '').trim();
-            if (leavesVal) {
-                const suffix = leavesVal + " listov";
-                if (!product.includes(suffix) && !product.toLowerCase().includes(leavesVal + "l")) {
-                    product += " " + suffix;
-                }
-            }
-            let dnNotes = document.getElementById('calc-notes') ? document.getElementById('calc-notes').value : "";
-            let preparedBy = document.getElementById('calc-prepared-by').value || 'Darko Sužnik';
-            let orderType = document.getElementById('calc-order-type') ? document.getElementById('calc-order-type').value : '';
-            const dateObj = new Date();
-            const slMonths = ["januar", "februar", "marec", "april", "maj", "junij", "julij", "avgust", "september", "oktober", "november", "december"];
-            let date = dateObj.getDate() + '. ' + slMonths[dateObj.getMonth()] + ' ' + dateObj.getFullYear();
-
-            let dnNum = document.getElementById('calc-dn-number') ? document.getElementById('calc-dn-number').value : "";
-            let dnOld = document.getElementById('calc-dn-old') ? document.getElementById('calc-dn-old').value : "";
-            let deadline = document.getElementById('calc-dn-deadline') ? document.getElementById('calc-dn-deadline').value : "";
-            let packaging = document.getElementById('calc-dn-packaging') ? document.getElementById('calc-dn-packaging').value : "";
-            let isUrgent = document.getElementById('calc-dn-urgent') ? document.getElementById('calc-dn-urgent').checked : false;
-
-            let formatLeaves = `${document.getElementById('width').value}x${document.getElementById('height').value} mm`;
-            let formatCover = `${document.getElementById('calc-cover-w') ? document.getElementById('calc-cover-w').value : ''}x${document.getElementById('calc-cover-h') ? document.getElementById('calc-cover-h').value : ''} mm`;
-            let paperLeaves = formatPaperQuoteLabel(document.getElementById('calc-leaves-material')?.value, document.getElementById('calc-paper-weight')?.value, '/');
-            let paperCover = formatPaperQuoteLabel(document.getElementById('calc-cover-desc')?.value, document.getElementById('calc-cardboard-weight')?.value, '/');
-            let tiskLeaves = typeof getTiskDescription === 'function' ? getTiskDescription('leaves') : '/';
-            let tiskCover = typeof getTiskDescription === 'function' ? getTiskDescription('cover') : '/';
-            let finishing = typeof getFinishingDesc === 'function' ? getFinishingDesc() : '/';
-
-            let defaultContent = `
-                    <div class="header-top">
-                        <div>
-                            <span class="bold" style="font-size: 14pt;">TISKARNA PETRIČ</span><br>
-                            <span style="font-size: 9pt;">DELOVNI NALOG</span>
-                        </div>
-                        <div style="text-align: right;">
-                            <span class="bold" style="font-size: 12pt;">Št. DN: ${dnNum || '/'}</span><br>
-                            <span>Datum: ${date}</span>
-                        </div>
-                    </div>
-
-                    <table style="margin-top: 15px; font-size: 11pt;">
-                        <tr><td style="width: 130px;" class="bold">Stranka:</td><td>${customer} (${customerCode})</td></tr>
-                        <tr><td class="bold">Izdelek:</td><td class="bold" style="font-size: 13pt; color: #1e3a8a;">${product}</td></tr>
-                        <tr><td class="bold">Količina:</td><td class="bold" style="font-size: 13pt;">${q} kos</td></tr>
-                        ${deadline ? `<tr><td class="bold">Rok izvedbe:</td><td style="color: #ef4444; font-weight: bold;">${deadline}</td></tr>` : ''}
-                        ${orderType ? `<tr><td class="bold">Tip naloga:</td><td style="color: #ef4444; font-weight: bold;">${orderType}</td></tr>` : ''}
-                        ${dnOld ? `<tr><td class="bold">Stari DN:</td><td>${dnOld}</td></tr>` : ''}
-                    </table>
-
-                    <div class="row-divider"></div>
-
-                    <div style="font-weight: bold; font-size: 12pt; margin-bottom: 5px;">📄 LISTI (NOTRANJOST)</div>
-                    <table style="font-size: 10pt; width: 100%;">
-                        <tr><td style="width: 130px;">Format:</td><td class="bold">${formatLeaves}</td></tr>
-                        <tr><td>Obseg:</td><td class="bold">${leavesVal} strani</td></tr>
-                        <tr><td>Papir:</td><td class="bold">${paperLeaves}</td></tr>
-                        <tr><td>Tisk:</td><td class="bold">${tiskLeaves}</td></tr>
-                    </table>
-
-                    <div class="row-divider"></div>
-
-                    <div style="font-weight: bold; font-size: 12pt; margin-bottom: 5px;">📕 OVITEK</div>
-                    <table style="font-size: 10pt; width: 100%;">
-                        <tr><td style="width: 130px;">Format:</td><td class="bold">${formatCover}</td></tr>
-                        <tr><td>Papir:</td><td class="bold">${paperCover}</td></tr>
-                        <tr><td>Tisk:</td><td class="bold">${tiskCover}</td></tr>
-                    </table>
-
-                    <div class="row-divider"></div>
-
-                    <div style="font-weight: bold; font-size: 12pt; margin-bottom: 5px;">⚙️ DODELAVA IN PAKIRANJE</div>
-                    <div style="font-size: 11pt; margin-bottom: 10px;">${finishing}</div>
-                    ${packaging ? `<div style="font-size: 10pt;"><strong>Pakiranje:</strong> ${packaging}</div>` : ''}
-                    ${dnNotes ? `<div style="margin-top: 10px; padding: 8px; background: #fffbeb; border: 1px solid #fef08a; font-size: 10pt;"><strong>Opombe:</strong> ${dnNotes}</div>` : ''}
-
-                    <div style="margin-top: 30px; font-size: 9pt; color: #666; border-top: 1px solid #ccc; padding-top: 5px;">
-                        Pripravil: ${preparedBy} | Tiskarna Petrič
-                    </div>
-                `;
-
-            let contentToRender = (typeof g_editedWorkOrderHTML !== 'undefined' && g_editedWorkOrderHTML) ? g_editedWorkOrderHTML : defaultContent;
-
-            return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Delovni_nalog_${dnNum || 'DN'}</title>
-                    <style>
-                        body { font-family: Arial, sans-serif; padding: 20px; color: #000; font-size: 11pt; margin: 0; }
-                        table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-                        td, th { padding: 4px; vertical-align: top; }
-                        .header-top { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 4px; margin-bottom: 8px; }
-                        .bold { font-weight: bold; }
-                        .row-divider { border-top: 1px dashed #000; margin: 10px 0; }
-                        @media print { .no-print { display: none !important; } }
-                        .editable-area:focus { outline: 2px dashed #3b82f6; background-color: #eff6ff; }
-                    </style>
-                    </head>
-                    <body>
-                        <div class="no-print" contenteditable="false" style="background: #f1f5f9; padding: 10px; border-bottom: 1px solid #cbd5e1; display: flex; gap: 10px; align-items: center; justify-content: start; font-family: sans-serif; box-sizing: border-box; width: 100%;">
-                            <button onclick="window.print()" style="background: #10b981; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11pt;">NATISNI DN</button>
-                            <button onclick="window.close()" style="background: #64748b; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11pt;">ZAPRI</button>
-                        </div>
-                        <div class="editable-area" contenteditable="true" style="padding: 20px;">
-                            ${contentToRender}
-                        </div>
-                    </body>
-                    </html>`;
-        }
-
 
         function printTechSpec() {
             try {
@@ -14723,292 +14604,350 @@
 
 
         function getWorkOrderHTML() {
-
-            const qtyStr = document.getElementById('quantity').value || '0';
-
-            const qtyArr = qtyStr.split(',').map(x => parseFloat(x.trim().replace(/\./g, ''))).filter(x => !isNaN(x) && x > 0);
-
+            const qtyStr = document.getElementById('quantity') ? document.getElementById('quantity').value : '0';
+            const qtyArr = qtyStr.split(/[,/;]+/).map(x => parseFloat(x.trim().replace(/\./g, '').replace(',', '.'))).filter(x => !isNaN(x) && x > 0);
             const q = qtyArr[0] || 0;
 
-            let calcRes = calculateForSingleQty(q);
+            let calcRes = null;
+            try {
+                calcRes = calculateForSingleQty(q, 0);
+            } catch (e) {
+                console.error("Napaka pri izračunu za DN:", e);
+            }
+            let d = calcRes ? calcRes.details : null;
 
-            if (!calcRes) return "Napaka pri generiranju naloga.";
-
-            let d = calcRes.details;
-
-
-
-            let customer = document.getElementById('calc-customer').value || "Ni vpisano";
-
-            let customerCode = document.getElementById('calc-customer-code') ? document.getElementById('calc-customer-code').value : "";
-
-            let custAddress = document.getElementById('calc-cust-address').value || "";
-
-            let custEmail = document.getElementById('calc-cust-email') ? document.getElementById('calc-cust-email').value : "";
-
-            let deliveryAddress = document.getElementById('calc-delivery-address') ? document.getElementById('calc-delivery-address').value : "";
-
-            let dnNum = document.getElementById('calc-dn-number') ? document.getElementById('calc-dn-number').value : "";
-
-            let projectVersion = document.getElementById('calc-project-version') ? document.getElementById('calc-project-version').value : "";
-
-            let pagesPerItem = document.getElementById('f-pages-per-item') ? document.getElementById('f-pages-per-item').value : "";
-
-            let dnOld = document.getElementById('calc-dn-old') ? document.getElementById('calc-dn-old').value : "";
-
-            let deadline = document.getElementById('calc-dn-deadline') ? document.getElementById('calc-dn-deadline').value : "";
-
-            let packaging = document.getElementById('calc-dn-packaging') ? document.getElementById('calc-dn-packaging').value : "";
-
-            let quoteNum = document.getElementById('calc-quote-number').value || "";
-
-            let orderType = document.getElementById('calc-order-type') ? document.getElementById('calc-order-type').value : "";
-
-            let product = document.getElementById('calc-project-name').value || "Ni vpisano";
-
-            let dnNotes = document.getElementById('calc-notes') ? document.getElementById('calc-notes').value : "";
-
-            let materialDesc = document.getElementById('calc-material-desc') ? document.getElementById('calc-material-desc').value : "";
-
-            let paperType = document.getElementById('calc-paper-type').value || "";
-
-            let paperWeight = document.getElementById('calc-paper-weight').value || "";
-
-            let materialCode = document.getElementById('calc-material-code') ? document.getElementById('calc-material-code').value.trim() : "";
+            let customer = document.getElementById('calc-customer')?.value || "Ni vpisano";
+            let customerCode = document.getElementById('calc-customer-code')?.value || "";
+            let custAddress = document.getElementById('calc-cust-address')?.value || "";
+            let custEmail = document.getElementById('calc-cust-email')?.value || "";
+            let deliveryAddress = document.getElementById('calc-delivery-address')?.value || "";
+            let quoteNum = document.getElementById('calc-quote-number')?.value || "";
+            let product = document.getElementById('calc-project-name')?.value || "Ni vpisano";
+            let projectVersion = document.getElementById('calc-project-version')?.value || "";
+            let dnNotes = document.getElementById('calc-notes')?.value || "";
+            let preparedBy = document.getElementById('calc-prepared-by')?.value || 'Darko Sužnik';
+            let orderType = document.getElementById('calc-order-type')?.value || "";
 
             const dateObj = new Date();
-
             const slMonths = ["januar", "februar", "marec", "april", "maj", "junij", "julij", "avgust", "september", "oktober", "november", "december"];
-
             let date = dateObj.getDate() + '. ' + slMonths[dateObj.getMonth()] + ' ' + dateObj.getFullYear();
 
-
-
-            // Format order type and old DN lines according to requirements (Line 1: Status!, Line 2: Print za tiskarja! SDN StariDN)
+            let dnNum = document.getElementById('calc-dn-number')?.value || "";
+            let dnOld = document.getElementById('calc-dn-old')?.value || "";
+            let deadline = document.getElementById('calc-dn-deadline')?.value || "";
+            let packaging = document.getElementById('calc-dn-packaging')?.value || "";
+            let isUrgent = document.getElementById('calc-dn-urgent')?.checked || false;
 
             let orderTypeLine1 = "";
-
             let orderTypeLine2 = dnOld ? `Print za tiskarja! SDN ${dnOld}` : `Print za tiskarja!`;
-
             if (typeof orderType === 'string' && orderType.trim() !== "") {
-
                 let orderTypeLower = orderType.toLowerCase();
-
                 let hasNovo = orderTypeLower.includes('novo');
-
                 let hasSprememba = orderTypeLower.includes('sprememba');
-
                 let hasPonatis = orderTypeLower.includes('ponatis');
-
                 let hasAkJpg = orderTypeLower.includes('ak') || orderTypeLower.includes('jpg') || orderTypeLower.includes('montaž');
 
-
-
                 let line1Parts = [];
-
                 if (hasNovo) line1Parts.push('NOVO!');
-
                 if (hasSprememba) line1Parts.push('Sprememba!');
-
                 if (hasPonatis) line1Parts.push('Ponatis!');
-
                 if (hasAkJpg) line1Parts.push('AK-JPG montaže!');
-
                 orderTypeLine1 = line1Parts.join(' ');
-
             }
-
-
-
-            let isUrgent = document.getElementById('calc-dn-urgent') ? document.getElementById('calc-dn-urgent').checked : false;
-
             if (isUrgent) {
-
                 orderTypeLine1 = orderTypeLine1 ? `NUJNO! ${orderTypeLine1}` : `NUJNO!`;
-
             }
-
-
-
-            let front = parseInt(document.getElementById('calc-color-front').value) || 0;
-
-            let back = parseInt(document.getElementById('calc-color-back').value) || 0;
-
-            let isObrat = document.getElementById('calc-is-obrat')?.checked || false;
-
-            let isSV = document.getElementById('calc-is-sv')?.checked || document.getElementById('calc-is-sv-leaves')?.checked || false;
-
-            let colors = (isObrat || isSV) ? (front + '/' + front) : (front + '/' + back);
-
-            let tiskMode = "1 prehod";
-
-            if (isSV) { tiskMode = "Šen Vider (1 prehod obojestransko)"; } else if (isObrat) { tiskMode = "obračanje"; } else if (back > 0) { tiskMode = "prvi/drugi (2 prehoda)"; }
-
-
-
-            let sourceW = d.paper.sourceW || 0;
-
-            let sourceH = d.paper.sourceH || 0;
-
-            let resSizeTxt = document.getElementById('res-size') ? document.getElementById('res-size').innerText.split('x') : [];
-
-            let sheetW = resSizeTxt.length === 2 ? parseFloat(resSizeTxt[0].trim()) : 0;
-
-            let sheetH = resSizeTxt.length === 2 ? parseFloat(resSizeTxt[1].trim()) : 0;
-
-            let sourceYield = d.paper.sourceYield || 1;
-
-            let sourceSheets = d.paper.sourceSheets || 0;
-
-            let totalSheets = d.paper.totalSheets || 0;
-
-            let itemsPerSheet = parseInt(document.getElementById('res-count').innerText) || 1;
 
             const getStavekLabel = (n) => {
-
                 const num = parseInt(n) || 0;
-
                 const mod100 = num % 100;
-
                 if (mod100 === 1) return `${num} stavek na poli`;
-
                 if (mod100 === 2) return `${num} stavka na poli`;
-
                 if (mod100 === 3 || mod100 === 4) return `${num} stavki na poli`;
-
                 return `${num} stavkov na poli`;
-
             };
 
-            let itemsPerSheetVal = parseInt(itemsPerSheet) || 0;
+            // --- LISTI / VLOŽEK (NOTRANJOST) ---
+            let materialCode = (document.getElementById('calc-material-code')?.value || "").trim();
+            let paperLeaves = formatPaperQuoteLabel(document.getElementById('calc-leaves-material')?.value, document.getElementById('calc-paper-weight')?.value, '/');
+            let itemsLeaves = parseInt(document.getElementById('res-count-leaves')?.innerText) || 1;
+            let pagesPerSheetL = (window.g_leavesSigConfig && window.g_leavesSigConfig.active && window.g_leavesSigConfig.pagesPerSheet)
+                ? window.g_leavesSigConfig.pagesPerSheet
+                : (itemsLeaves * 4);
+            let leavesPagesVal = (document.getElementById('calc-leaves')?.value || '0').trim() || '0';
+            let leavesPagesNum = parseFloat(leavesPagesVal) || 0;
+            let sheetsBreakdownL = (typeof getSheetsBreakdownDN === 'function') ? getSheetsBreakdownDN(leavesPagesNum, pagesPerSheetL) : '';
 
-            let groupRows = document.getElementById('group-rows') ? parseInt(document.getElementById('group-rows').value) || 1 : 1;
+            let openWL = document.getElementById('width')?.value || '0';
+            let openHL = document.getElementById('height')?.value || '0';
+            let closedWL = document.getElementById('closed-width')?.value || '';
+            let closedHL = document.getElementById('closed-height')?.value || '';
+            let formatLeavesOpen = `${openWL} x ${openHL} mm (${itemsLeaves} x na poli / ${pagesPerSheetL} str. na poli)`;
 
-            let qtyDisplay = `${q.toLocaleString('de-DE')} kos`;
+            let frontL = parseInt(document.getElementById('calc-color-front-leaves')?.value) || 0;
+            let backL = parseInt(document.getElementById('calc-color-back-leaves')?.value) || 0;
+            let isObratL = document.getElementById('calc-is-obrat-leaves')?.checked || false;
+            let isSVL = document.getElementById('calc-is-sv-leaves')?.checked || false;
+            let mutNumL = parseInt(document.getElementById('calc-mut-num-leaves')?.value) || 0;
+            let mutPlatesL = parseInt(document.getElementById('calc-mut-plates-leaves')?.value) || 0;
+            let colorsL = (typeof getTiskDescription === 'function') ? getTiskDescription('leaves') : ((isObratL || isSVL) ? (frontL + '/' + frontL) : (frontL + '/' + backL));
+            if (mutNumL > 0 && colorsL !== '/') {
+                colorsL += ` (${mutNumL}x mutacija)`;
+            }
 
-            if (groupRows > 1) {
+            let sheetsNeededL = (d && d.leavesPrint && typeof d.leavesPrint.sheetsNeeded === 'number')
+                ? d.leavesPrint.sheetsNeeded
+                : (parseInt(document.getElementById('res-sheets-needed')?.innerText) || 0);
+            let sourceYieldL = Math.max(1, (d && d.paper && d.paper.leaves && d.paper.leaves.yield) ? d.paper.leaves.yield : (parseFloat(document.getElementById('calc-source-yield')?.value) || 1));
+            let calcWasteL = (d && d.leavesPrint && typeof d.leavesPrint.waste === 'number')
+                ? d.leavesPrint.waste
+                : (parseFloat(document.getElementById('calc-paper-waste-leaves')?.value) || 0);
+            let dnAllowL = parseFloat(document.getElementById('calc-given-sheets-leaves')?.value) || 0;
+            let defaultDodatekL = Math.max(0, Math.round(calcWasteL + dnAllowL));
+            let totalSheetsL = sheetsNeededL + defaultDodatekL;
+            let finalSourceSheetsL = totalSheetsL > 0 ? Math.ceil(totalSheetsL / sourceYieldL) : 0;
 
-                let qtyPerAssembly = Math.round(q / groupRows);
+            let mTypeL = document.getElementById('calc-machine-type-leaves')?.value || 'S4';
+            let platesL = (mTypeL === 'digital') ? 0 : (parseInt(document.getElementById('calc-plates-num-leaves')?.value) || 0);
+            let effSVL_DN = isSVL && mTypeL === 'S8' && frontL <= 4 && backL <= 4 && backL > 0;
+            let maxColorsDNL = (mTypeL === 'S8') ? 8 : ((mTypeL === 'SM4+lak' || mTypeL === 'CD' || mTypeL === 'CD UV') ? 5 : 4);
+            let mPassesL = frontL > 0 ? (Math.ceil(frontL / maxColorsDNL) + (backL > 0 ? Math.ceil(backL / maxColorsDNL) : 0)) : (backL > 0 ? Math.ceil(backL / maxColorsDNL) : 1);
+            if (isObratL && frontL > 0) mPassesL = Math.ceil(frontL / maxColorsDNL) * 2;
+            if (effSVL_DN) mPassesL = 1;
 
-                let sestavekLabel = "sestavkov";
+            let leavesSheetInfoDN = (typeof getLeavesSheetMultiplier === 'function') ? getLeavesSheetMultiplier() : { wasteMultiplier: 1, multiplier: 1 };
+            let formPrepMultL = Math.max(1, leavesSheetInfoDN.wasteMultiplier || 1);
+            let basePrepPerFormL = (effSVL_DN || isObratL || backL > 0) ? 0.75 : 0.5;
+            let prepTimeL = (basePrepPerFormL * formPrepMultL) + ((mutNumL > 0 && mutPlatesL > 0) ? ((mutNumL * mutPlatesL * 6) / 60) : 0);
+            let dnPrintHoursL = (totalSheetsL * mPassesL) / 6000;
 
-                if (groupRows === 2) {
+            let tiskModeL = "1 prehod";
+            if (effSVL_DN) { tiskModeL = "Šen Vider (1 prehod obojestransko)"; }
+            else if (isObratL) { tiskModeL = "obračanje (2 prehoda)"; }
+            else if (backL > 0) { tiskModeL = "prvi/drugi (2 prehoda)"; }
 
-                    sestavekLabel = "sestavka";
+            let roundedPrepTimeL = Math.round(prepTimeL * 4) / 4;
+            let roundedPrintTimeL = totalSheetsL > 0 ? Math.max(0.25, Math.round(dnPrintHoursL * 4) / 4) : 0;
+            let printMathStringL = `${sheetsNeededL.toLocaleString('de-DE')} + ${defaultDodatekL.toLocaleString('de-DE')} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol`;
 
-                } else if (groupRows === 3 || groupRows === 4) {
-
-                    sestavekLabel = "sestavki";
-
+            let printSectionL = '';
+            if (frontL + backL > 0) {
+                if (mTypeL === 'digital') {
+                    printSectionL = `<table style="margin-top: 4px; width: 100%;">
+                        <tr>
+                            <td style="width: 15%; font-weight: bold;">Digitalni tisk:</td>
+                            <td class="bold" style="width: 55%; white-space: nowrap;">${printMathStringL}</td>
+                            <td style="width: 30%; text-align: right;" class="bold" colspan="2">${colorsL}</td>
+                        </tr>
+                    </table>`;
+                } else {
+                    printSectionL = `<table style="margin-top: 4px; width: 100%;">
+                        <tr>
+                            <td style="width: 15%; font-weight: bold;"><strong>${mTypeL}</strong> priprava:</td>
+                            <td class="bold" style="width: 55%;">${tiskModeL}</td>
+                            <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">priprava:</span> ${roundedPrepTimeL.toFixed(2).replace('.', ',')} h</td>
+                        </tr>
+                        <tr>
+                            <td>Tisk:</td>
+                            <td class="bold" style="width: 55%; white-space: nowrap;">${printMathStringL} &nbsp;&nbsp; (${mPassesL}x skozi stroj)</td>
+                            <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">tisk:</span> ${roundedPrintTimeL.toFixed(2).replace('.', ',')} h</td>
+                        </tr>
+                    </table>`;
                 }
-
-                qtyDisplay += ` (${qtyPerAssembly.toLocaleString('de-DE')} kos. ${groupRows} ${sestavekLabel} skupaj)`;
-
             }
 
-            let stavkiText = `${groupRows} x na poli`;
+            let srcWL = (d && d.paper && d.paper.leaves && d.paper.leaves.sourceW) ? d.paper.leaves.sourceW : (parseFloat(document.getElementById('calc-source-w')?.value) || 700);
+            let srcHL = (d && d.paper && d.paper.leaves && d.paper.leaves.sourceH) ? d.paper.leaves.sourceH : (parseFloat(document.getElementById('calc-source-h')?.value) || 1000);
+            let sourceWCmL = (srcWL / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let sourceHCmL = (srcHL / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let sourceGrainL = (srcWL > 0 && srcHL > 0) ? (srcWL < srcHL ? 'SB' : 'BB') : '';
 
-            let formatW = document.getElementById('width').value || 0;
+            let drawSheetWL = (d && d.paper && d.paper.leaves && d.paper.leaves.sheetW) ? d.paper.leaves.sheetW : 0;
+            let drawSheetHL = (d && d.paper && d.paper.leaves && d.paper.leaves.sheetH) ? d.paper.leaves.sheetH : 0;
+            let sTextL = document.getElementById('res-size-leaves-val')?.textContent || "";
+            if ((!drawSheetWL || !drawSheetHL) && sTextL.includes('x')) {
+                drawSheetWL = parseFloat(sTextL.split('x')[0]) || 0;
+                drawSheetHL = parseFloat(sTextL.split('x')[1]) || 0;
+            }
+            let sheetWCmL = (drawSheetWL / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let sheetHCmL = (drawSheetHL / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 
-            let formatH = document.getElementById('height').value || 0;
+            // --- OVITEK ---
+            let coverMaterialCode = (document.getElementById('calc-cover-material-code')?.value || "").trim();
+            let paperCover = formatPaperQuoteLabel(document.getElementById('calc-cover-desc')?.value, document.getElementById('calc-cardboard-weight')?.value, '/');
+            let cW = parseFloat((document.getElementById('calc-cover-w')?.value || '').replace(',', '.')) || 0;
+            let cH = parseFloat((document.getElementById('calc-cover-h')?.value || '').replace(',', '.')) || 0;
+            let closedCW = document.getElementById('closed-calc-cover-w')?.value || '';
+            let closedCH = document.getElementById('closed-calc-cover-h')?.value || '';
+            let hasCover = (cW > 0 && cH > 0);
+            let itemsCover = parseInt(document.getElementById('res-count-cover')?.innerText) || 1;
+            let coverPagesVal = parseInt(document.getElementById('calc-cover-pages')?.value) || 4;
+            let formatCoverOpen = hasCover ? `${cW} x ${cH} mm (${itemsCover} x na poli)` : '/';
 
-            let closedW = document.getElementById('closed-width') ? document.getElementById('closed-width').value : "";
-
-            let closedH = document.getElementById('closed-height') ? document.getElementById('closed-height').value : "";
-
-            let finishList = getActiveFinishingList();
-
-            let hasTool = document.getElementById('f-tool-active') && document.getElementById('f-tool-active').checked;
-
-            let toolNumVal = document.getElementById('tool-number') ? document.getElementById('tool-number').value.trim() : '';
-
-            let physicalWasteSheets = totalSheets - calcRes.sheetsNeeded;
-
-            let givenDodatekInput = document.getElementById('f-dodatek-sheets') ? parseInt(document.getElementById('f-dodatek-sheets').value) : NaN;
-
-            let finalDodatek = physicalWasteSheets;
-
-            let finalTotalSheets = totalSheets;
-
-            let finalSourceSheets = sourceSheets;
-
-
-
-            if (!isNaN(givenDodatekInput) && givenDodatekInput >= 0) {
-
-                finalDodatek = givenDodatekInput;
-
-                finalTotalSheets = calcRes.sheetsNeeded + givenDodatekInput;
-
-                finalSourceSheets = Math.ceil(finalTotalSheets / sourceYield);
-
+            let frontC = parseInt(document.getElementById('calc-color-front-cover')?.value) || 0;
+            let backC = parseInt(document.getElementById('calc-color-back-cover')?.value) || 0;
+            let isObratC = document.getElementById('calc-is-obrat-cover')?.checked || false;
+            let isSVC = document.getElementById('calc-is-sv-cover')?.checked || false;
+            let mutNumC = parseInt(document.getElementById('calc-mut-num-cover')?.value) || 0;
+            let mutPlatesC = parseInt(document.getElementById('calc-mut-plates-cover')?.value) || 0;
+            let isNoPrintC = (frontC + backC === 0);
+            let colorsC = (typeof getTiskDescription === 'function') ? getTiskDescription('cover') : ((isObratC || isSVC) ? (frontC + '/' + frontC) : (frontC + '/' + backC));
+            if (mutNumC > 0 && colorsC !== '/') {
+                colorsC += ` (${mutNumC}x mutacija)`;
             }
 
-            let mTypeDN_B = document.getElementById('calc-machine-type')?.value || document.getElementById('calc-machine-type-leaves')?.value || '';
-            let maxColorsDN_B = (mTypeDN_B === 'S8') ? 8 : ((mTypeDN_B === 'SM4+lak' || mTypeDN_B === 'CD') ? 5 : 4);
-            let effSV_B = isSV && mTypeDN_B === 'S8' && front <= 4 && back <= 4 && back > 0;
-            let prepPasses = front > 0 ? (Math.ceil(front / maxColorsDN_B) + (isObrat ? Math.ceil(front / maxColorsDN_B) : (back > 0 ? Math.ceil(back / maxColorsDN_B) : 0))) : 1;
+            let rawCoverQtyStr = (document.getElementById('calc-cover-qty')?.value || '').trim();
+            let parsedCoverQty = rawCoverQtyStr ? parseFloat(rawCoverQtyStr.split(',')[0].trim().replace(/\./g, '').replace(',', '.')) : NaN;
+            let effectiveCoverQty = (!isNaN(parsedCoverQty) && parsedCoverQty > 0) ? parsedCoverQty : q;
+            let coverQtyLine = (!isNaN(parsedCoverQty) && parsedCoverQty > 0 && parsedCoverQty !== q)
+                ? `<tr><td style="width: 15%;">Količina ovitkov:</td><td class="bold" style="font-size: 10.5pt; color: #f43f5e;">${parsedCoverQty.toLocaleString('de-DE')} kos</td></tr>`
+                : '';
 
-            let colorMode = front + '/' + (isObrat ? 'OB' : back);
+            let sheetsNeededC = hasCover
+                ? ((d && d.coverPrint && typeof d.coverPrint.sheetsNeeded === 'number')
+                    ? d.coverPrint.sheetsNeeded
+                    : (parseInt(document.getElementById('res-cover-sheets-needed')?.innerText) || parseInt(document.getElementById('header-cover-sheets-val')?.innerText) || 0))
+                : 0;
+            let sourceYieldC = Math.max(1, (d && d.paper && d.paper.cover && d.paper.cover.yield) ? d.paper.cover.yield : (parseFloat(document.getElementById('calc-source-cover-yield')?.value) || 1));
+            let calcWasteC = hasCover
+                ? ((d && d.coverPrint && typeof d.coverPrint.waste === 'number')
+                    ? d.coverPrint.waste
+                    : (parseFloat(document.getElementById('calc-paper-waste-cover')?.value) || 0))
+                : 0;
+            let dnAllowC = hasCover ? (parseFloat(document.getElementById('calc-given-sheets-cover')?.value) || 0) : 0;
+            let defaultDodatekC = hasCover ? Math.max(0, Math.round(calcWasteC + dnAllowC)) : 0;
+            let totalSheetsC = hasCover ? (sheetsNeededC + defaultDodatekC) : 0;
+            let finalSourceSheetsC = (hasCover && totalSheetsC > 0) ? Math.ceil(totalSheetsC / sourceYieldC) : 0;
 
-            let rule = prepRules[colorMode] || { passes: prepPasses };
+            let mTypeC = document.getElementById('calc-machine-type-cover')?.value || 'S4';
+            let platesC = (!hasCover || mTypeC === 'digital') ? 0 : (parseInt(document.getElementById('calc-plates-num-cover')?.value) || 0);
+            let effSVC_DN = isSVC && mTypeC === 'S8' && frontC <= 4 && backC <= 4 && backC > 0;
+            let maxColorsDNC = (mTypeC === 'S8') ? 8 : ((mTypeC === 'SM4+lak' || mTypeC === 'CD' || mTypeC === 'CD UV') ? 5 : 4);
+            let mPassesC = frontC > 0 ? (Math.ceil(frontC / maxColorsDNC) + (backC > 0 ? Math.ceil(backC / maxColorsDNC) : 0)) : (backC > 0 ? Math.ceil(backC / maxColorsDNC) : 1);
+            if (isObratC && frontC > 0) mPassesC = Math.ceil(frontC / maxColorsDNC) * 2;
+            if (effSVC_DN) mPassesC = 1;
 
-            let mPasses = effSV_B ? 1 : ((mTypeDN_B === 'S8' || mTypeDN_B === 'SM4+lak' || mTypeDN_B === 'CD') ? prepPasses : rule.passes);
+            let basePrepC = (effSVC_DN || isObratC || backC > 0) ? 0.75 : 0.5;
+            let prepTimeC = basePrepC + ((mutNumC > 0 && mutPlatesC > 0) ? ((mutNumC * mutPlatesC * 6) / 60) : 0);
+            let dnPrintHoursC = (totalSheetsC * mPassesC) / 6000;
 
-            let dnPrintHours = (finalTotalSheets * mPasses) / 6000;
+            let tiskModeC = "1 prehod";
+            if (effSVC_DN) { tiskModeC = "Šen Vider (1 prehod obojestransko)"; }
+            else if (isObratC) { tiskModeC = "obračanje (2 prehoda)"; }
+            else if (backC > 0) { tiskModeC = "prvi/drugi (2 prehoda)"; }
 
-            let roundedPrepTime = Math.round(d.print.prepTime * 4) / 4;
+            let roundedPrepTimeC = Math.round(prepTimeC * 4) / 4;
+            let roundedPrintTimeC = totalSheetsC > 0 ? Math.max(0.25, Math.round(dnPrintHoursC * 4) / 4) : 0;
+            let printMathStringC = `${sheetsNeededC.toLocaleString('de-DE')} + ${defaultDodatekC.toLocaleString('de-DE')} = ${totalSheetsC.toLocaleString('de-DE')} tisk. pol`;
 
-            let roundedPrintTime = Math.round(dnPrintHours * 4) / 4;
+            let printSectionC = '';
+            if (hasCover && (frontC + backC > 0)) {
+                if (mTypeC === 'digital') {
+                    printSectionC = `<table style="margin-top: 4px; width: 100%;">
+                        <tr>
+                            <td style="width: 15%; font-weight: bold;">Digitalni tisk:</td>
+                            <td class="bold" style="width: 55%; white-space: nowrap;">${printMathStringC}</td>
+                            <td style="width: 30%; text-align: right;" class="bold" colspan="2">${colorsC}</td>
+                        </tr>
+                    </table>`;
+                } else {
+                    printSectionC = `<table style="margin-top: 4px; width: 100%;">
+                        <tr>
+                            <td style="width: 15%; font-weight: bold;"><strong>${mTypeC}</strong> priprava:</td>
+                            <td class="bold" style="width: 55%;">${tiskModeC}</td>
+                            <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">priprava:</span> ${roundedPrepTimeC.toFixed(2).replace('.', ',')} h</td>
+                        </tr>
+                        <tr>
+                            <td>Tisk:</td>
+                            <td class="bold" style="width: 55%; white-space: nowrap;">${printMathStringC} &nbsp;&nbsp; (${mPassesC}x skozi stroj)</td>
+                            <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">tisk:</span> ${roundedPrintTimeC.toFixed(2).replace('.', ',')} h</td>
+                        </tr>
+                    </table>`;
+                }
+            }
 
-            let sourceWCm = (sourceW / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let srcWC = (d && d.paper && d.paper.cover && d.paper.cover.sourceW) ? d.paper.cover.sourceW : (parseFloat(document.getElementById('calc-source-cover-w')?.value) || 700);
+            let srcHC = (d && d.paper && d.paper.cover && d.paper.cover.sourceH) ? d.paper.cover.sourceH : (parseFloat(document.getElementById('calc-source-cover-h')?.value) || 1000);
+            let sourceWCmC = (srcWC / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let sourceHCmC = (srcHC / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let sourceGrainC = (srcWC > 0 && srcHC > 0) ? (srcWC < srcHC ? 'SB' : 'BB') : '';
 
-            let sourceHCm = (sourceH / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let drawSheetWC = (d && d.paper && d.paper.cover && d.paper.cover.sheetW) ? d.paper.cover.sheetW : 0;
+            let drawSheetHC = (d && d.paper && d.paper.cover && d.paper.cover.sheetH) ? d.paper.cover.sheetH : 0;
+            let cTextC = document.getElementById('res-size-cover-val')?.textContent || "";
+            if ((!drawSheetWC || !drawSheetHC) && cTextC.includes('x')) {
+                drawSheetWC = parseFloat(cTextC.split('x')[0]) || 0;
+                drawSheetHC = parseFloat(cTextC.split('x')[1]) || 0;
+            }
+            let sheetWCmC = (drawSheetWC / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            let sheetHCmC = (drawSheetHC / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 
-            let sourceGrain = (sourceW > 0 && sourceH > 0) ? (sourceW < sourceH ? 'SB' : 'BB') : '';
+            let coverSectionHtml = '';
+            if (hasCover) {
+                coverSectionHtml = `
+                    <div class="row-divider"></div>
+                    <div class="bold" style="font-size: 10.5pt; margin-bottom: 3px; color: #f43f5e;">📕 OVITEK - obseg: ${coverPagesVal} strani</div>
+                    <table style="width: 100%;">
+                        ${coverQtyLine}
+                        ${(closedCW && closedCH) ? `<tr><td style="width: 15%;">Zaprt format:</td><td class="bold">${closedCW} x ${closedCH} mm</td></tr>` : ''}
+                        <tr><td style="width: 15%;">Odprt format:</td><td class="bold">${formatCoverOpen}</td></tr>
+                        <tr><td>Material ovitek:</td><td class="bold">${paperCover}</td></tr>
+                        <tr><td>Tisk ovitek:</td><td class="bold">${colorsC}</td></tr>
+                        <tr><td>Količina pol (ovitek):</td><td class="bold">${sheetsNeededC.toLocaleString('de-DE')} neto${defaultDodatekC > 0 ? ' + ' + defaultDodatekC.toLocaleString('de-DE') + ' dodatek' : ''} = ${totalSheetsC.toLocaleString('de-DE')} tiskarskih pol</td></tr>
+                    </table>
+                    <table style="width: 100%;">
+                        <tr>
+                            <td style="width: 15%; vertical-align: top;">06 razrez:</td>
+                            <td class="bold">
+                                ${finalSourceSheetsC.toLocaleString('de-DE')} pol &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${sourceWCmC} x ${sourceHCmC} cm ${sourceGrainC} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; na &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                                <div style="display: inline-block; vertical-align: top;">
+                                    ${totalSheetsC.toLocaleString('de-DE')} pol ${sheetWCmC} x ${sheetHCmC} cm &nbsp;&nbsp; (${sourceYieldC} iz pole)
+                                    <div style="font-weight: bold; margin-top: 2px;">(${getStavekLabel(itemsCover)})</div>
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+                    ${printSectionC}
+                `;
+            }
 
-            let sheetWCm = (sheetW / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
-
-            let sheetHCm = (sheetH / 10).toLocaleString('de-DE', { maximumFractionDigits: 2 });
-
-
+            // --- DODELAVA ---
+            let finishing = (typeof getFinishingDesc === 'function') ? getFinishingDesc() : '/';
+            if (document.getElementById('f-znasanje-active')?.checked && !finishing.toLowerCase().includes('znašanje')) {
+                finishing = (finishing === '/' || !finishing) ? 'znašanje' : ('znašanje, ' + finishing);
+            }
 
             let finishingRowsHtml = "";
+            let hasTool = document.getElementById('f-tool-active')?.checked || false;
+            let toolNumVal = (document.getElementById('tool-number')?.value || document.getElementById('f-cilinder-tool-num')?.value || '').trim();
 
-            if (document.getElementById('f-cilinder-active') && document.getElementById('f-cilinder-active').checked) {
-
+            if (document.getElementById('f-cilinder-active')?.checked) {
+                let coverOnlyCil = document.getElementById('f-cilinder-cover-only')?.checked || false;
+                let pwLVal = parseFloat(document.getElementById('calc-paper-weight')?.value) || 135;
+                let pwCVal = parseFloat(document.getElementById('calc-cardboard-weight')?.value) || 250;
+                let pw = coverOnlyCil ? pwCVal : Math.max(pwLVal, hasCover ? pwCVal : 0);
                 let cSpeed = 2000;
-
-                let pw = parseFloat(document.getElementById('calc-paper-weight').value) || 0;
-
                 if (pw >= 300) {
-
                     cSpeed = 1400;
-
                 } else if (pw > 150) {
-
-                    cSpeed = 2000 - ((pw - 150) / 150) * (2000 - 1400);
-
+                    cSpeed = Math.round(2000 - ((pw - 150) / 150) * (2000 - 1400));
                 }
 
-                cSpeed = Math.round(cSpeed);
-
                 let cPrepStr = hasTool ? "1,5 h" : "1 h";
-
-                let cilDodatek = parseFloat(document.getElementById('f-cilinder-dodatek') ? document.getElementById('f-cilinder-dodatek').value : 0) || 0;
-
-                let cilTotalSheets = calcRes.sheetsNeeded + cilDodatek;
-
+                let cilBaseSheets = (coverOnlyCil && hasCover) ? sheetsNeededC : (sheetsNeededL + (hasCover ? sheetsNeededC : 0));
+                let cilDodatek = parseFloat(document.getElementById('f-cilinder-dodatek')?.value) || 0;
+                let cilTotalSheets = cilBaseSheets + cilDodatek;
                 let cPrintHours = Math.ceil((cilTotalSheets / cSpeed) * 10) / 10;
-
-                let cilQtyStr = (cilDodatek > 0)
-                    ? `${calcRes.sheetsNeeded.toLocaleString('de-DE')} pol + ${cilDodatek.toLocaleString('de-DE')} pol = ${cilTotalSheets.toLocaleString('de-DE')} pol`
-                    : `${calcRes.sheetsNeeded.toLocaleString('de-DE')} pol`;
 
                 let manualCilH = parseFloat((document.getElementById('f-cilinder-hours')?.value || '').replace(',', '.'));
                 if (!isNaN(manualCilH) && manualCilH > 0) {
                     cPrintHours = manualCilH;
                 }
+
+                let cilQtyStr = (cilDodatek > 0)
+                    ? `${cilBaseSheets.toLocaleString('de-DE')} pol + ${cilDodatek.toLocaleString('de-DE')} pol = ${cilTotalSheets.toLocaleString('de-DE')} pol`
+                    : `${cilBaseSheets.toLocaleString('de-DE')} pol`;
+                if (coverOnlyCil) cilQtyStr += ' (samo ovitek)';
 
                 let cilPhases = [];
                 if (document.getElementById('f-cilinder-zasek')?.checked) cilPhases.push('zasek');
@@ -15023,71 +14962,44 @@
                         <td style="width: 35%;" class="bold">${cilQtyStr}</td>
                         <td style="width: 50%; text-align: right;" class="bold"><span class="bold">priprava:</span> ${cPrepStr} &nbsp;&nbsp;&nbsp;&nbsp; <span class="bold">tisk:</span> ${cPrintHours.toFixed(1).replace('.', ',')} h</td>
                     </tr>`;
-
             }
 
-            if (document.getElementById('f-zgibanje-active') && document.getElementById('f-zgibanje-active').checked) {
+            if (document.getElementById('f-ril-active')?.checked) {
+                let rSpeed = parseFloat(document.getElementById('f-ril-speed')?.value) || 1200;
+                let manualRilH = parseFloat((document.getElementById('f-ril-hours')?.value || '').replace(',', '.'));
+                let rHours = (!isNaN(manualRilH) && manualRilH > 0) ? manualRilH : (Math.ceil((q / rSpeed) * 10) / 10);
+                finishingRowsHtml += `
+                    <tr>
+                        <td style="width: 15%;">Ril - rilmašina:</td>
+                        <td style="width: 35%;" class="bold">${q.toLocaleString('de-DE')} kos</td>
+                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">delo:</span> ${rHours.toFixed(1).replace('.', ',')} h</td>
+                    </tr>`;
+            }
 
-                let zSpeed = parseFloat(document.getElementById('f-zgibanje-speed').value) || 6800;
-
+            if (document.getElementById('f-zgibanje-active')?.checked) {
+                let zSpeed = parseFloat(document.getElementById('f-zgibanje-speed')?.value) || 8000;
                 let foldsSelect = document.getElementById('f-zgibanje-folds');
-
-                let foldsText = foldsSelect && foldsSelect.options[foldsSelect.selectedIndex] ? foldsSelect.options[foldsSelect.selectedIndex].text : '4';
-
-                let zFolds = parseInt(foldsText) || 4;
-
-                let groupCols = document.getElementById('group-cols') ? parseInt(document.getElementById('group-cols').value) || 1 : 1;
-
-                let groupRows = document.getElementById('group-rows') ? parseInt(document.getElementById('group-rows').value) || 1 : 1;
-
-                let itemsPerBlock = groupCols * groupRows;
-
+                let foldsText = foldsSelect && foldsSelect.options && foldsSelect.options[foldsSelect.selectedIndex]
+                    ? foldsSelect.options[foldsSelect.selectedIndex].text
+                    : (foldsSelect ? foldsSelect.value : '1');
+                let zFolds = parseInt(foldsText) || parseInt(foldsSelect?.value) || 1;
                 let leavesMultDN = (typeof getLeavesSheetMultiplier === 'function') ? getLeavesSheetMultiplier().multiplier : 1;
-
-                let qtyToFold = Math.ceil(q / itemsPerBlock) * leavesMultDN;
-
+                let qtyToFold = q * leavesMultDN;
                 let zHours = Math.ceil((qtyToFold / zSpeed) * 10) / 10;
-
                 let zgibQtyStr = leavesMultDN > 1
-                    ? `${qtyToFold.toLocaleString('de-DE')} kos (${leavesMultDN} zgibne pole × ${Math.ceil(q / itemsPerBlock).toLocaleString('de-DE')})`
+                    ? `${qtyToFold.toLocaleString('de-DE')} kos (${leavesMultDN} zgibne pole × ${q.toLocaleString('de-DE')})`
                     : `${qtyToFold.toLocaleString('de-DE')} kos`;
 
                 finishingRowsHtml += `
-
                     <tr>
-
                         <td style="width: 15%;">Zgibanje (${zFolds}x):</td>
-
                         <td style="width: 35%;" class="bold">${zgibQtyStr}</td>
-
-                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">tisk:</span> ${zHours.toFixed(1).replace('.', ',')} h</td>
-
+                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">delo:</span> ${zHours.toFixed(1).replace('.', ',')} h</td>
                     </tr>`;
-
             }
 
-            if (document.getElementById('f-extra-active') && document.getElementById('f-extra-active').checked) {
-
-                let extraSpeed = parseFloat(document.getElementById('f-extra-speed').value) || 1;
-
-                let extraHours = Math.ceil((q / extraSpeed) * 10) / 10;
-
-                finishingRowsHtml += `
-
-                    <tr>
-
-                        <td style="width: 15%;">Ročno delo:</td>
-
-                        <td style="width: 35%;"></td>
-
-                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">delo:</span> ${extraHours.toFixed(1).replace('.', ',')} h</td>
-
-                    </tr>`;
-
-            }
-
-            if (document.getElementById('f-dodatna-dela-active') && document.getElementById('f-dodatna-dela-active').checked) {
-                let dDesc = document.getElementById('f-dodatna-dela-desc') ? document.getElementById('f-dodatna-dela-desc').value.trim() : '';
+            if (document.getElementById('f-dodatna-dela-active')?.checked) {
+                let dDesc = (document.getElementById('f-dodatna-dela-desc')?.value || '').trim();
                 let dSheets = parseFloat((document.getElementById('f-dodatna-dela-sheets')?.value || '').replace(',', '.')) || 0;
                 let dKom = parseFloat((document.getElementById('f-dodatna-dela-kom')?.value || '').replace(',', '.')) || 0;
                 let parts = [];
@@ -15103,301 +15015,184 @@
                     </tr>`;
             }
 
-            if (document.getElementById('f-trdavezava-active') && document.getElementById('f-trdavezava-active').checked) {
+            if (document.getElementById('f-brosiranje-active')?.checked) {
                 finishingRowsHtml += `
                     <tr>
-                        <td style="width: 15%;">Trda vezava (tuja):</td>
-                        <td style="width: 35%;"></td>
+                        <td style="width: 15%;">Broširanje (tuja):</td>
+                        <td style="width: 35%;" class="bold">${q.toLocaleString('de-DE')} kos</td>
                         <td style="width: 50%; text-align: right;" class="bold">/</td>
                     </tr>`;
             }
 
+            if (document.getElementById('f-trdavezava-active')?.checked) {
+                finishingRowsHtml += `
+                    <tr>
+                        <td style="width: 15%;">Trda vezava (tuja):</td>
+                        <td style="width: 35%;" class="bold">${q.toLocaleString('de-DE')} kos</td>
+                        <td style="width: 50%; text-align: right;" class="bold">/</td>
+                    </tr>`;
+            }
 
+            const perItemVal = calcRes ? (calcRes.perItem !== undefined ? calcRes.perItem : (calcRes.perItemFinal || 0)) : 0;
+            const totalPriceVal = calcRes ? (calcRes.totalPrice || 0) : 0;
 
             const defaultContent = `
-
                 <div class="header-top">
-
                     <div style="width: 50%;">
-
                         <div class="bold" style="font-size: 11pt;">${customer}${customerCode && customerCode !== '/' ? ` &nbsp;&nbsp;&nbsp; (Šifra stranke: ${customerCode})` : ''}</div>
-
                         <div>${custAddress.replace(/\n/g, '<br>')}</div>
-
                         <div>${custEmail ? custEmail + '<br>' : ''}</div>
-
                     </div>
-
                     <div style="width: 50%; text-align: right; font-size: 16px; font-weight: bold;">
-
                         Tiskarna PETRIČ
-
                     </div>
-
                 </div>
-
                 <table style="margin-top: 4px;">
-
                     <tr>
-
                         <td style="width: 50%;">
-
                             <div style="font-size: 18px;"><span class="bold">Rok izdelave:</span> ${deadline || '__________________'}</div>
-
                         </td>
-
                         <td style="width: 50%; text-align: right; vertical-align: top;">
-
                             <div class="bold" style="font-size: 20px; text-decoration: underline; margin-bottom: 2px;">D.N.: ${dnNum || '__________________'}</div>
-
                             <div class="bold" style="font-size: 16px; font-style: italic; margin-bottom: 0px;">${date}</div>
-
                             <div style="line-height: 1.3;">
-
                                 ${orderTypeLine1 ? `<div class="bold" style="font-size: 16px; font-style: italic; text-decoration: underline;${isUrgent ? ' color: red;' : ''}">${orderTypeLine1}</div>` : ''}
-
                                 ${orderTypeLine2 ? `<div class="bold" style="font-size: 16px; font-style: italic;">${orderTypeLine2}</div>` : ''}
-
                             </div>
-
                         </td>
-
                     </tr>
-
                 </table>
-
                 <table style="margin-top: 4px; width: 100%;">
-
                     <tr>
-
-                        <td class="bold" style="font-size: 20px; width: 50%;">
-
+                        <td class="bold" style="font-size: 20px; width: 70%;">
                             ${product}
-
                             ${projectVersion ? `<div style="font-size: 11pt; font-weight: normal; margin-top: 4px; color: #475569;">Verzija: ${projectVersion}</div>` : ''}
-
                         </td>
-
-                        <td style="width: 50%; text-align: right; font-size: 18px;"></td>
-
+                        <td style="width: 30%; text-align: right; font-size: 18px;"></td>
                     </tr>
-
                 </table>
-
-                <table style="margin-top: 5px; width: 100%;">
-
-                    <tr><td style="width: 15%;">Količina:</td><td class="bold" style="font-size: 11pt;">${qtyDisplay}</td></tr>
-
-                    <tr><td>Odprt format:</td><td class="bold">${formatW} x ${formatH} mm (${stavkiText})</td></tr>
-
-                    ${closedW && closedH ? `<tr><td>Zaprt format:</td><td class="bold">${closedW} x ${closedH} mm</td></tr>` : ''}
-
-                    <tr><td>Tisk:</td><td class="bold">${colors}${pagesPerItem && pagesPerItem !== '0' ? ' (' + pagesPerItem + ' str)' : ''}</td></tr>
-
-                    <tr><td>Material:</td><td class="bold">${paperWeight}g ${paperType}</td></tr>
-
+                <table style="margin-top: 4px; width: 100%;">
+                    <tr><td style="width: 15%;">Količina brošur:</td><td class="bold" style="font-size: 11pt;">${q.toLocaleString('de-DE')} kos</td></tr>
                 </table>
-
+                ${dnNotes ? `
+                <table style="margin-top: 4px; width: 100%;">
+                    <tr>
+                        <td style="width: 15%; vertical-align: top;"><span class="bold">Opis / pripombe:</span></td>
+                        <td class="bold" style="white-space: pre-wrap; font-size: 10pt;">${dnNotes}</td>
+                    </tr>
+                </table>
+                ` : ''}
                 <div class="row-divider"></div>
-
-                <table>
-
-                    <tr>
-
-                        <td style="width: 15%; vertical-align: top;">06 razrez:</td>
-
-                        <td class="bold">
-
-                            ${finalSourceSheets.toLocaleString('de-DE')} pol &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${sourceWCm} x ${sourceHCm} cm ${sourceGrain} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; na &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
-
-                            <div style="display: inline-block; vertical-align: top;">
-
-                                ${finalTotalSheets.toLocaleString('de-DE')} pol ${sheetWCm} x ${sheetHCm} cm &nbsp;&nbsp; (${sourceYield} iz pole)
-
-                                <div style="font-weight: bold; margin-top: 2px;">(${getStavekLabel(itemsPerSheet)})</div>
-
-                            </div>
-
-                        </td>
-
-                    </tr>
-
-                </table>
-
-                <table style="margin-top: 5px; width: 100%;">
-
-                    <tr>
-
-                        <td style="width: 15%; font-weight: bold;"><strong>${d.print.mType || 'S4'}</strong> priprava:</td>
-
-                        <td class="bold" style="width: 55%;">${tiskMode}</td>
-
-                        <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">priprava:</span> ${roundedPrepTime.toFixed(2).replace('.', ',')} h</td>
-
-                    </tr>
-
-                    <tr>
-
-                        <td>Tisk:</td>
-
-                        <td class="bold" style="width: 55%; white-space: nowrap;">${calcRes.sheetsNeeded.toLocaleString('de-DE')} + ${finalDodatek.toLocaleString('de-DE')} = ${finalTotalSheets.toLocaleString('de-DE')} tisk. pol &nbsp;&nbsp; (${mPasses}x skozi stroj)</td>
-
-                        <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">tisk:</span> ${roundedPrintTime.toFixed(2).replace('.', ',')} h</td>
-
-                    </tr>
-
-                </table>
-
-                <div class="row-divider"></div>
-
+                <div class="bold" style="font-size: 10.5pt; margin-bottom: 3px; color: #3b82f6;">📄 LISTI / VLOŽEK (NOTRANJOST) - obseg: ${leavesPagesVal} strani ${sheetsBreakdownL ? `<span style="font-weight: normal; color: #1e293b;">${sheetsBreakdownL}</span>` : ''}</div>
                 <table style="width: 100%;">
-
+                    ${(closedWL && closedHL) ? `<tr><td style="width: 15%;">Zaprt format:</td><td class="bold">${closedWL} x ${closedHL} mm</td></tr>` : ''}
+                    <tr><td style="width: 15%;">Odprt format:</td><td class="bold">${formatLeavesOpen}</td></tr>
+                    <tr><td>Material listi:</td><td class="bold">${paperLeaves}</td></tr>
+                    <tr><td>Tisk listi:</td><td class="bold">${colorsL}</td></tr>
+                    <tr><td>Količina pol (listi):</td><td class="bold">${sheetsNeededL.toLocaleString('de-DE')} neto${defaultDodatekL > 0 ? ' + ' + defaultDodatekL.toLocaleString('de-DE') + ' dodatek' : ''} = ${totalSheetsL.toLocaleString('de-DE')} tiskarskih pol</td></tr>
+                </table>
+                <table style="width: 100%;">
                     <tr>
-
-                        <td style="width: 15%;">Dodelava:</td>
-
-                        <td class="bold" style="width: 85%;" colspan="2">${finishList ? finishList : 'Brez posebne dodelave'}</td>
-
-                    </tr>
-
-                    ${finishingRowsHtml}
-
-                    <tr>
-
-                        <td style="width: 15%; padding-top: 10px; ${(hasTool || toolNumVal) ? 'color: #ef4444; font-weight: bold;' : ''}">Orodje:</td>
-
-                        <td class="bold" style="width: 85%; padding-top: 10px; ${(hasTool || toolNumVal) ? 'color: #ef4444; font-weight: bold;' : ''}" colspan="2">
-
-                            Izsekano z orodjem št.: ${toolNumVal ? toolNumVal : (hasTool ? ' (izdelava novega orodja Smole Branko)' : '')}
-
+                        <td style="width: 15%; vertical-align: top;">06 razrez:</td>
+                        <td class="bold">
+                            ${finalSourceSheetsL.toLocaleString('de-DE')} pol &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${sourceWCmL} x ${sourceHCmL} cm ${sourceGrainL} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; na &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                            <div style="display: inline-block; vertical-align: top;">
+                                ${totalSheetsL.toLocaleString('de-DE')} pol ${sheetWCmL} x ${sheetHCmL} cm &nbsp;&nbsp; (${sourceYieldL} iz pole)
+                                <div style="font-weight: bold; margin-top: 2px;">(${getStavekLabel(itemsLeaves)})</div>
+                            </div>
                         </td>
-
                     </tr>
-
+                </table>
+                ${printSectionL}
+                ${coverSectionHtml}
+                <div class="row-divider"></div>
+                <table style="width: 100%;">
                     <tr>
-
-                        <td style="width: 15%; padding-top: 10px;">Pakiranje:</td>
-
-                        <td class="bold" style="width: 35%; padding-top: 10px;">${packaging}</td>
-
-                        <td style="width: 50%;"></td>
-
+                        <td style="width: 15%;">Dodelava:</td>
+                        <td class="bold" style="width: 85%;" colspan="2">${(finishing && finishing !== '/') ? finishing : 'Brez posebne dodelave'}</td>
                     </tr>
-
-                    ${dnNotes ? `
-
+                    ${finishingRowsHtml}
+                    ${(hasTool || toolNumVal) ? `
                     <tr>
-
-                        <td style="width: 15%; padding-top: 2px; vertical-align: top;"><span class="bold">Opis / pripombe:</span></td>
-
-                        <td class="bold" style="width: 85%; padding-top: 2px; white-space: pre-wrap; font-size: 9.5pt; line-height: 1.0; font-family: Arial, sans-serif;" colspan="2">${dnNotes}</td>
-
+                        <td style="width: 15%; padding-top: 6px; color: #ef4444; font-weight: bold;">Orodje:</td>
+                        <td class="bold" style="width: 85%; padding-top: 6px; color: #ef4444; font-weight: bold;" colspan="2">
+                            ${toolNumVal ? ('Izsekano z orodjem št.: ' + toolNumVal) : 'izdelava novega orodja Smole Branko'}
+                        </td>
                     </tr>
-
                     ` : ''}
-
-                </table>
-
-                <div class="row-divider"></div>
-
-                <div class="bold" style="margin-bottom: 5px;">Poraba materiala:</div>
-
-                <table>
-
                     <tr>
-
-                        <td>of. plošče (<strong>${d.print.mType || 'S4'}</strong>):</td>
-
-                        <td style="text-align: right;" class="bold">${d.prep.plates} kos</td>
-
+                        <td style="width: 15%; padding-top: 6px;">Pakiranje:</td>
+                        <td class="bold" style="width: 35%; padding-top: 6px;">${packaging || '__________________'}</td>
+                        <td style="width: 50%;"></td>
                     </tr>
-
-                    <tr>
-
-                        <td>${materialCode ? '[' + materialCode + '] ' : ''}Papir (${sourceWCm} x ${sourceHCm} cm) - ${paperWeight}g ${paperType}:</td>
-
-                        <td style="text-align: right;" class="bold">${finalSourceSheets.toLocaleString('de-DE')} pol</td>
-
-                    </tr>
-
                 </table>
-
                 <div class="row-divider"></div>
-
+                <div class="bold" style="margin-bottom: 4px;">Poraba materiala:</div>
                 <table>
-
+                    ${(frontL + backL > 0 && mTypeL !== 'digital') ? `
                     <tr>
-
+                        <td style="width: 55%;">of. plošče (<strong>${mTypeL}</strong>) - listi:</td>
+                        <td style="text-align: right;" class="bold">${platesL} kos</td>
+                    </tr>
+                    ` : ''}
+                    <tr>
+                        <td>${materialCode ? '[' + materialCode + '] ' : ''}Papir listi (${sourceWCmL} x ${sourceHCmL} cm ${sourceGrainL}) - ${paperLeaves}:</td>
+                        <td style="text-align: right;" class="bold">${finalSourceSheetsL.toLocaleString('de-DE')} pol</td>
+                    </tr>
+                    ${(hasCover && finalSourceSheetsC > 0) ? `
+                    ${(!isNoPrintC && mTypeC !== 'digital') ? `
+                    <tr>
+                        <td style="padding-top: 4px;">of. plošče (<strong>${mTypeC}</strong>) - ovitek:</td>
+                        <td style="text-align: right; padding-top: 4px;" class="bold">${platesC} kos</td>
+                    </tr>
+                    ` : ''}
+                    <tr>
+                        <td${(isNoPrintC || mTypeC === 'digital') ? ' style="padding-top: 4px;"' : ''}>${coverMaterialCode ? '[' + coverMaterialCode + '] ' : ''}Papir ovitek (${sourceWCmC} x ${sourceHCmC} cm ${sourceGrainC}) - ${paperCover}:</td>
+                        <td style="text-align: right;${(isNoPrintC || mTypeC === 'digital') ? ' padding-top: 4px;' : ''}" class="bold">${finalSourceSheetsC.toLocaleString('de-DE')} pol</td>
+                    </tr>
+                    ` : ''}
+                </table>
+                <div class="row-divider"></div>
+                <table>
+                    <tr>
                         <td style="width: 50%;" class="bold">Izdobaviti točno naročeno količino!</td>
-
-                        <td style="width: 50%; text-align: right;" class="bold">${deliveryAddress ? 'Dostava na naslov!' : 'Naša dostava!'}</td>
-
+                        <td style="width: 50%; text-align: right;" class="bold">${deliveryAddress ? 'Dostava na naslov: ' + deliveryAddress : 'Naša dostava!'}</td>
                     </tr>
-
                     <tr>
-
-                        <td>Obvezno par vzorcev tiskovine v nalog:</td>
-
+                        <td>Obvezno par vzorcev tiskovine v nalog!</td>
                         <td style="text-align: right;">Pred dostavo pokliči!</td>
-
                     </tr>
-
                 </table>
-
                 <div class="row-divider"></div>
-
-                <table style="width: 100%; margin-bottom: 5px; font-size: 11pt; font-family: Arial, sans-serif;">
-
+                <table style="width: 100%; margin-bottom: 4px; font-size: 10.5pt; font-family: Arial, sans-serif;">
                     <tr>
-
                         <td style="width: 20%; white-space: nowrap;"><span class="bold">Št. ponudbe:</span> ${quoteNum || '/'}</td>
-
-                        <td style="width: 25%; text-align: center; white-space: nowrap;"><span class="bold">Cena za kos:</span> ${formatPrice(calcRes.perItemFinal, 4)}</td>
-
-                        <td style="width: 30%; text-align: center; white-space: nowrap;"><span class="bold">Cena za 1000 kos:</span> ${formatPrice(calcRes.perItemFinal * 1000, 2)}</td>
-
-                        <td style="width: 25%; text-align: right; white-space: nowrap;"><span class="bold">Skupaj:</span> ${formatPrice(calcRes.totalPrice, 2)}</td>
-
+                        <td style="width: 25%; text-align: center; white-space: nowrap;"><span class="bold">Cena za kos:</span> ${formatPrice(perItemVal, 4)}</td>
+                        <td style="width: 30%; text-align: center; white-space: nowrap;"><span class="bold">Cena za 1000 kos:</span> ${formatPrice(perItemVal * 1000, 2)}</td>
+                        <td style="width: 25%; text-align: right; white-space: nowrap;"><span class="bold">Skupaj:</span> ${formatPrice(totalPriceVal, 2)}</td>
                     </tr>
-
                 </table>
-
+                <div class="row-divider"></div>
+                <div style="margin-top: 6px; font-size: 10px; font-style: italic;">Nalog pripravil: ${preparedBy}</div>
             `;
 
-            let contentToRender = g_editedWorkOrderHTML ? g_editedWorkOrderHTML : defaultContent;
-
-
+            let contentToRender = (typeof g_editedWorkOrderHTML !== 'undefined' && g_editedWorkOrderHTML) ? g_editedWorkOrderHTML : defaultContent;
 
             let html = `
-
             <!DOCTYPE html>
-
             <html>
-
             <head>
-
                 <meta charset="utf-8">
-
                 <title>Delovni Nalog - ${dnNum || product}</title>
-
                 <style>
-
                     body { font-family: Arial, sans-serif; font-size: 10.5pt; line-height: 1.15; color: #000; margin: 0; padding: 0; }
-
                     table { width: 100%; border-collapse: collapse; margin-bottom: 3px; }
-
                     td, th { padding: 2px 4px; vertical-align: top; }
-
                     .main-table th { background: #eee; border: 1px solid #ccc; font-size: 10.5pt; font-family: Arial, sans-serif; }
-
                     .main-table td { border: 1px solid #ccc; }
-
                     .header-top { display: flex; justify-content: space-between; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px; }
-
                     .bold { font-weight: bold; }
-
                     .row-divider { border-top: 1px dashed #000; margin: 4px 0; }
-
                     @media print {
                         @page { size: A4 portrait; margin: 5mm; }
                         .no-print { display: none !important; }
@@ -15407,280 +15202,135 @@
                         td, th { padding: 1px 3px !important; }
                         .row-divider { margin: 3px 0 !important; }
                     }
-
                     .editable-area:focus { outline: 2px dashed #3b82f6; background-color: #eff6ff; }
-
                     .editable-area p, .editable-area div:not(.header-top) { margin: 0; padding: 0; }
-
                     .editable-area.waiting-for-paste { cursor: cell !important; outline: 3px dashed #eab308 !important; background-color: #fffbeb !important; }
-
-                
-
-        .input-group {
-
-            display: flex;
-
-            flex-direction: column;
-
-            gap: 0.5rem;
-
-        }
-
-
-
-    </style>
-
+                </style>
             </head>
-
             <body>
-
                 <div class="no-print" contenteditable="false" style="background: #f1f5f9; padding: 10px; border-bottom: 1px solid #cbd5e1; display: flex; gap: 10px; align-items: center; justify-content: start; font-family: sans-serif; box-sizing: border-box; width: 100%;">
-
                     <button onclick="window.print()" style="background: #10b981; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11pt;">NATISNI DN</button>
-
                     <button onclick="window.close()" style="background: #64748b; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11pt;">ZAPRI</button>
-
                     <button onclick="if(confirm('Ali želite ponastaviti delovni nalog na privzete vrednosti? (Spremembe besedila bodo izgubljene)')){ if(window.opener){window.opener.g_editedWorkOrderHTML=''; const newHtml = window.opener.getWorkOrderHTML(); document.open(); document.write(newHtml); document.close();} }" style="background: #ef4444; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11pt;">PONASTAVI</button>
-
                     <button id="btn-move-text" onclick="toggleMoveMode(this)" style="background: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11pt;" title="Premakni označeno besedilo na drugo mesto. Označite besedilo, kliknite ta gumb in nato kliknite na novo mesto v besedilu.">PREMAKNI</button>
-
                     <button onclick="saveDNToDisk()" style="background: #8b5cf6; color: white; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11pt;" title="Shrani ta delovni nalog v Word (.doc) formatu na računalnik">SHRANI DN (WORD)</button>
-
                     <div style="font-size: 12px; color: #475569; margin-left: 10px;">💾 Spremembe besedila se samodejno shranjujejo v kalkulacijo.</div>
-
                 </div>
-
                 <div class="editable-area" contenteditable="true" style="padding: 20px;">
-
                     ${contentToRender}
-
                 </div>
-
                 <` + `script>
-        var g_lastSaveHandle = null;
-
+                    var g_lastSaveHandle = null;
                     let moveData = null;
+                    let waitingForPaste = false;
 
-                        let waitingForPaste = false;
-
-                        
-
-                        window.toggleMoveMode = function(btn) {
-
-                            const sel = window.getSelection();
-
-                            const area = document.querySelector('.editable-area');
-
-                            if (!waitingForPaste) {
-
-                                if (sel.rangeCount && sel.toString().trim().length > 0) {
-
-                                    const range = sel.getRangeAt(0);
-
-                                    moveData = range.cloneContents();
-
-                                    range.deleteContents();
-
-                                    waitingForPaste = true;
-
-                                    btn.innerText = "VSTAVI TU";
-
-                                    btn.style.background = "#eab308";
-
-                                    area.classList.add('waiting-for-paste');
-
-                                    if (typeof sync === 'function') sync();
-
-                                } else {
-
-                                    alert("Najprej z miško označite (pobarvajte) del besedila ali vrstico, ki jo želite premakniti.");
-
-                                }
-
-                            } else {
-
-                                waitingForPaste = false;
-
-                                moveData = null;
-
-                                btn.innerText = "PREMAKNI";
-
-                                btn.style.background = "#3b82f6";
-
-                                area.classList.remove('waiting-for-paste');
-
-                            }
-
-                        };
-
-                        
-
+                    window.toggleMoveMode = function(btn) {
+                        const sel = window.getSelection();
                         const area = document.querySelector('.editable-area');
-
-                    if (area) {
-
-                        const sync = () => {
-
-                            if (window.opener && !window.opener.closed) {
-
-                                window.opener.g_editedWorkOrderHTML = area.innerHTML;
-
-                                if(typeof window.opener.updateCustomDocsPreview === 'function') {
-
-                                    window.opener.updateCustomDocsPreview();
-
-                                }
-
+                        if (!waitingForPaste) {
+                            if (sel.rangeCount && sel.toString().trim().length > 0) {
+                                const range = sel.getRangeAt(0);
+                                moveData = range.cloneContents();
+                                range.deleteContents();
+                                waitingForPaste = true;
+                                btn.innerText = "VSTAVI TU";
+                                btn.style.background = "#eab308";
+                                area.classList.add('waiting-for-paste');
+                                if (typeof sync === 'function') sync();
+                            } else {
+                                alert("Najprej z miško označite (pobarvajte) del besedila ali vrstico, ki jo želite premakniti.");
                             }
+                        } else {
+                            waitingForPaste = false;
+                            moveData = null;
+                            btn.innerText = "PREMAKNI";
+                            btn.style.background = "#3b82f6";
+                            area.classList.remove('waiting-for-paste');
+                        }
+                    };
 
+                    const area = document.querySelector('.editable-area');
+                    if (area) {
+                        const sync = () => {
+                            if (window.opener && !window.opener.closed) {
+                                window.opener.g_editedWorkOrderHTML = area.innerHTML;
+                                if (typeof window.opener.updateCustomDocsPreview === 'function') {
+                                    window.opener.updateCustomDocsPreview();
+                                }
+                            }
                         };
 
                         area.addEventListener('click', function(e) {
-
-                                if (waitingForPaste && moveData) {
-
-                                    e.preventDefault();
-
-                                    const sel = window.getSelection();
-
-                                    if (sel.rangeCount) {
-
-                                        const range = sel.getRangeAt(0);
-
-                                        range.deleteContents();
-
-                                        range.insertNode(moveData);
-
-                                        
-
-                                        waitingForPaste = false;
-
-                                        moveData = null;
-
-                                        area.classList.remove('waiting-for-paste');
-
-                                        
-
-                                        const btn = document.getElementById('btn-move-text');
-
-                                        if (btn) {
-
-                                            btn.innerText = "PREMAKNI";
-
-                                            btn.style.background = "#3b82f6";
-
-                                        }
-
-                                        if (typeof sync === 'function') sync();
-
+                            if (waitingForPaste && moveData) {
+                                e.preventDefault();
+                                const sel = window.getSelection();
+                                if (sel.rangeCount) {
+                                    const range = sel.getRangeAt(0);
+                                    range.deleteContents();
+                                    range.insertNode(moveData);
+                                    waitingForPaste = false;
+                                    moveData = null;
+                                    area.classList.remove('waiting-for-paste');
+                                    const btn = document.getElementById('btn-move-text');
+                                    if (btn) {
+                                        btn.innerText = "PREMAKNI";
+                                        btn.style.background = "#3b82f6";
                                     }
-
+                                    if (typeof sync === 'function') sync();
                                 }
+                            }
+                        });
 
-                            });
-
-                            
-
-                            area.addEventListener('input', sync);
-
+                        area.addEventListener('input', sync);
                         area.addEventListener('blur', sync);
-
                         window.addEventListener('beforeunload', sync);
-
                     }
 
-
-
                     document.addEventListener('keydown', function(e) {
-
                         if (e.key === 'Enter') {
-
                             let selection = window.getSelection();
-
                             if (!selection.rangeCount) return;
-
                             let container = selection.getRangeAt(0).commonAncestorContainer;
-
                             while (container && container !== document.body) {
-
                                 if (container.nodeType === 1 && container.getAttribute('contenteditable') === 'true') {
-
                                     break;
-
                                 }
-
                                 container = container.parentNode;
-
                             }
-
                             if (container && container !== document.body) {
-
                                 e.preventDefault();
-
                                 document.execCommand('insertLineBreak', false, null);
-
                             }
-
                         }
-
                     });
 
-
-
                     function saveDNToDisk() {
-
                         try {
-
                             var area = document.querySelector('.editable-area');
-
                             var content = area ? area.innerHTML : document.body.innerHTML;
-
                             var fileName = (document.title || 'delovni_nalog').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
-
                             if (!fileName || fileName === '_') fileName = "delovni_nalog";
-
                             if (!fileName.endsWith('.doc')) fileName += ".doc";
 
-
-
                             if (window.opener && !window.opener.closed && typeof window.opener.downloadWordDoc === 'function') {
-
                                 window.opener.downloadWordDoc(fileName, content);
-
                                 return;
-
                             }
 
-
-
                             var bom = String.fromCharCode(0xFEFF);
-
                             var htmlContent = "<!DOCTYPE html><html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>" + fileName + "</title><style>body { font-family: Arial, sans-serif; font-size: 11pt; margin: 0; padding: 10px; } table { width: 100%; border-collapse: collapse; } td, th { padding: 4px; }</style></head><body>" + content + "</body></html>";
-
                             var base64 = btoa(unescape(encodeURIComponent(bom + htmlContent)));
-
                             var dataUri = 'data:application/msword;base64,' + base64;
 
-
-
                             var a = document.createElement('a');
-
                             a.href = dataUri;
-
                             a.download = fileName;
-
                             document.body.appendChild(a);
-
                             a.click();
-
                             setTimeout(function() { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
-
                         } catch (err) {
-
                             alert("Napaka pri shranjevanju: " + err.message);
-
                         }
-
                     }
                 <` + `/script>
             </body>
