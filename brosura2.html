@@ -6786,7 +6786,7 @@
 
                 let wasteImp = rule ? rule.wasteImpressions : ((cFrontVal + cBackVal) * 150);
 
-                setV('calc-paper-waste-' + comp, Math.ceil(wasteImp * wasteMultiplier));
+                setV('calc-paper-waste-' + comp, calcMultiFormBaseWaste(wasteImp, wasteMultiplier, cFrontVal, cBackVal, isOB, isSV, mType));
 
                 let currPlates = parseInt(gV('calc-plates-num-' + comp));
 
@@ -6802,17 +6802,45 @@
 
         }
 
+        // Poenoten izračun dodatka za več form v brošuri (1. forma polni dodatek, vsaka naslednja na istem papirju znižan dodatek)
+        function calcMultiFormBaseWaste(firstFormWaste, wasteMultiplier, front, back, isObrat, isSV, mType) {
+            if (firstFormWaste <= 0) return 0;
+            const wm = wasteMultiplier || 1;
+            if (wm <= 1) return Math.ceil(firstFormWaste * wm);
+            const extraForms = wm - 1;
+            const effSV = isSV && mType === 'S8' && front <= 4 && back <= 4 && back > 0;
+            let perExtraForm = Math.round(firstFormWaste * 0.5);
+            if (effSV || (front === 4 && back === 4 && !isObrat)) {
+                perExtraForm = 300;
+            } else if (front === 4 && isObrat && mType !== 'CD UV') {
+                perExtraForm = 200;
+            } else if (front === 4 && back === 0) {
+                perExtraForm = 160;
+            }
+            return Math.ceil(firstFormWaste + extraForms * perExtraForm);
+        }
+
+        // Poenoten izračun dodatka za mutacije (usklajeno s Polo):
+        // - 1-barvna mutacija: +50 pol / ploščo (1/0 = +50, 1/1 = +100, 1 plošča na OB = +100)
+        // - Polna 4c mutacija: 4/0 (4 pl.) = +160, 4/OB (4 pl., 2 prehoda) = +200, 4/4 ali ŠV (8 pl.) = +320
+        function calcUnifiedMutationWaste(mutNum, mutPlatesPerMut, isObrat, formsCount = 1) {
+            if (!mutNum || mutNum <= 0 || !mutPlatesPerMut || mutPlatesPerMut <= 0) return 0;
+            const totalMutPlates = mutNum * mutPlatesPerMut;
+            const effForms = Math.max(1, formsCount || 1);
+            const platesPerForm = mutPlatesPerMut / effForms;
+            if (isObrat) {
+                return (platesPerForm <= 1) ? Math.round(totalMutPlates * 100) : Math.round(totalMutPlates * 50);
+            }
+            return (platesPerForm <= 2) ? Math.round(totalMutPlates * 50) : Math.round(totalMutPlates * 40);
+        }
 
 
-        function getBossLogic(front, back, isObrat, isSV, qty, mutPlates, mType, grammage, mutNum = 1) {
+
+        function getBossLogic(front, back, isObrat, isSV, qty, mutPlates, mType, grammage, mutNum = 1, formsCount = 1) {
 
             if (front === 0 && back === 0) return null;
 
             let colorMode = front + '/' + (isObrat ? 'OB' : back);
-
-            let basicPlates = front + (isObrat ? 0 : back);
-
-            let mutMultiplier = (mutNum > 0 && mutPlates > 0 && basicPlates > 0) ? (mutNum * (mutPlates / basicPlates)) : 0;
 
             let bossTable = null;
             let mTables = mType ? getBossTables(mType) : null;
@@ -6882,7 +6910,7 @@
             s = Math.min(Math.round(s), 6100);
             w = Math.round(w);
 
-            let mutWaste = (mutMultiplier > 0) ? Math.round(mutMultiplier * w) : 0;
+            let mutWaste = calcUnifiedMutationWaste(mutNum, mutPlates, isObrat, formsCount);
 
             return { speed: s, waste: w, mutWaste: mutWaste };
         }
@@ -7128,7 +7156,7 @@
 
                 mTypeL = document.getElementById('calc-machine-type-leaves')?.value || 'S4';
                 let pwL = parseFloat(document.getElementById('calc-paper-weight')?.value) || 80;
-                let bossL = getBossLogic(frontL, backL, isObratL, isSVL, totalItemsForm, mutPlatesL, mTypeL, pwL, mutNumL);
+                let bossL = getBossLogic(frontL, backL, isObratL, isSVL, totalItemsForm, mutPlatesL, mTypeL, pwL, mutNumL, wasteMultiplierL);
                 let manualWasteL = parseFloat(document.getElementById('calc-paper-waste-leaves-manual')?.value);
                 if (!isNaN(manualWasteL) && manualWasteL >= 0) {
                     wasteL = manualWasteL;
@@ -7139,7 +7167,7 @@
                     if (document.getElementById('calc-paper-waste-leaves')) document.getElementById('calc-paper-waste-leaves').value = wasteL;
                     if (document.getElementById('calc-machine-speed-leaves')) document.getElementById('calc-machine-speed-leaves').value = machineProfiles['digital'].speed;
                 } else if (bossL) {
-                    wasteL = Math.ceil(bossL.waste * wasteMultiplierL) + (bossL.mutWaste || 0);
+                    wasteL = calcMultiFormBaseWaste(bossL.waste, wasteMultiplierL, frontL, backL, isObratL, isSVL, mTypeL) + (bossL.mutWaste || 0);
                     if (document.getElementById('calc-paper-waste-leaves')) document.getElementById('calc-paper-waste-leaves').value = wasteL;
                     if (document.getElementById('calc-machine-speed-leaves')) document.getElementById('calc-machine-speed-leaves').value = bossL.speed;
                 }

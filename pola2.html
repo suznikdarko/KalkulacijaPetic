@@ -5265,18 +5265,28 @@
                 let _isObrat = document.getElementById('calc-is-obrat').checked;
                 let _colorMode = _front + '/' + (_isObrat ? 'OB' : _back);
                 let _mutPlates = parseInt(document.getElementById('calc-mut-plates').value) || 0;
-                let _basicPlates = _front + (_isObrat ? 0 : _back);
-                let mutMultiplier = (_mutPlates > 0 && _basicPlates > 0) ? (_mutPlates / _basicPlates) : 0;
-                let mutPlatesVal = (_basicPlates > 0) ? Math.ceil(_mutPlates / _basicPlates) : _mutPlates;
-                let mutSuffix = "";
-                if (mutPlatesVal === 1) mutSuffix = " + mutacija 1x";
-                else if (mutPlatesVal === 2) mutSuffix = " + mutacija 2x";
-                else if (mutPlatesVal >= 3) mutSuffix = " + mutacija 3x";
+                let _mutQty = parseInt(document.getElementById('calc-mut-qty') ? document.getElementById('calc-mut-qty').value : '0') || 0;
                 let isSV = (document.getElementById('calc-is-sv') ? document.getElementById('calc-is-sv').checked : false) && mTypeForWaste === 'S8' && _front <= 4 && _back <= 4 && _back > 0;
                 let baseColorMode = isSV ? '8/0' : (_isObrat ? '4/OB' : (((_front === 4 && _back === 1) || (_front === 1 && _back === 4)) ? '4/1' : (_back > 0 ? '4/4' : '4/0')));
-                let tableMode = baseColorMode + mutSuffix;
-                let bossTable = getBossTables()[tableMode] || getBossTables()[isSV ? '8/0' : _colorMode];
-                if (bossTable) {
+                let bossTable = getBossTables()[baseColorMode] || getBossTables()[isSV ? '8/0' : _colorMode];
+
+                // Poenoten izračun dodatka za mutacije (brez skokov na polno mutacijo pri 1 črni plošči in brez omejitve na 3x):
+                // - 1-barvna mutacija (1 plošča 1/0 = +50 pol; 2 plošči 1/1 ali 1 plošča na OB = +100 pol)
+                // - Polna 4c mutacija: 4/0 (4 pl.) = +160 pol, 4/OB (4 pl., 2 prehoda) = +200 pol, 4/4 ali ŠV (8 pl.) = +320 pol
+                let mutWaste = 0;
+                if (_mutPlates > 0 && (_front + _back) > 0) {
+                    let effMutCount = _mutQty > 0 ? _mutQty : 1;
+                    let platesPerMut = _mutPlates / effMutCount;
+                    if (_isObrat) {
+                        mutWaste = (platesPerMut <= 1) ? Math.round(_mutPlates * 100) : Math.round(_mutPlates * 50);
+                    } else {
+                        mutWaste = (platesPerMut <= 2) ? Math.round(_mutPlates * 50) : Math.round(_mutPlates * 40);
+                    }
+                }
+
+                if (_front === 0 && _back === 0) {
+                    paperWasteSheets = 0;
+                } else if (bossTable) {
                     let w = bossTable[0].waste;
                     let lookupValue = isSV ? qty : sheetsNeeded; // Lookup waste based on neto sheets
                     if (lookupValue <= bossTable[0].q) {
@@ -5294,16 +5304,12 @@
                             }
                         }
                     }
-                    let tableMatchedDirectly = !!getBossTables()[tableMode];
-                    if (mutMultiplier > 0 && !tableMatchedDirectly) {
-                        w += Math.round(mutMultiplier * w);
-                    }
-                    paperWasteSheets = w;
+                    paperWasteSheets = w + mutWaste;
                 } else {
                     let _defaultWaste = (_front + _back) * 150;
                     let _rule = prepRules[_colorMode] || { passes: 1, wasteImpressions: _defaultWaste };
                     let baseWaste = _rule.wasteImpressions;
-                    paperWasteSheets = baseWaste + (mutMultiplier * baseWaste);
+                    paperWasteSheets = baseWaste + mutWaste;
                 }
             }
             if (qty === q) {

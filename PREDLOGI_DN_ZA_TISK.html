@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Novi zračni predlogi DN (D1, D2, D3 — alineje + črte) — Tiskarna Petrič</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: #cbd5e1;
+      color: #0f172a;
+      font-family: Arial, Helvetica, sans-serif;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar {
+      max-width: 820px;
+      margin: 0 auto 18px auto;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 14px 18px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    }
+    .toolbar-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #334155;
+      margin-bottom: 12px;
+    }
+    .toolbar h1 { margin: 0; font-size: 16px; }
+    .toolbar p { margin: 3px 0 0 0; font-size: 12px; color: #94a3b8; }
+    .btn-print {
+      background: #10b981;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+    }
+    .btn-print:hover { background: #059669; }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .chip-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: #3b82f6;
+      color: #ffffff;
+      border-color: #60a5fa;
+    }
+
+    .a4-sheet {
+      background: #ffffff;
+      color: #0f172a;
+      width: 210mm;
+      max-width: 100%;
+      margin: 0 auto 22px auto;
+      padding: 12mm 13mm;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+      page-break-after: always;
+      break-after: page;
+    }
+    .a4-sheet:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm 10mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .a4-sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .a4-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar no-print">
+    <div class="toolbar-top">
+      <div>
+        <h1>Novi zračni predlogi DN (D1, D2, D3) — Alineje in črte med fazami</h1>
+        <p>Brez natrpanih okvirčkov: čista bela podlaga, več razmika, vodoravne črte med fazami in pregledne alineje.</p>
+      </div>
+      <button class="btn-print" onclick="window.print()">🖨️ NATISNI NA A4</button>
+    </div>
+
+    <div class="controls-row">
+      <div class="btn-group">
+        <span style="color:#94a3b8;">Verzije:</span>
+        <button class="chip-btn active" data-ver="ALL" onclick="setVer('ALL')">Vse 3 nove verzije (D1 + D2 + D3)</button>
+        <button class="chip-btn" data-ver="D1" onclick="setVer('D1')">Samo D1 (Naslov + alineje)</button>
+        <button class="chip-btn" data-ver="D2" onclick="setVer('D2')">Samo D2 (Levi stolpec + alineje)</button>
+        <button class="chip-btn" data-ver="D3" onclick="setVer('D3')">Samo D3 (Črtice + ☐ kljukica)</button>
+      </div>
+
+      <div class="btn-group">
+        <span style="color:#94a3b8;">Primer:</span>
+        <button class="chip-btn active" data-smp="mapa" onclick="setSmp('mapa')">📁 Mapa (4.800 kos)</button>
+        <button class="chip-btn" data-smp="brosura" onclick="setSmp('brosura')">📖 Brošura (32 + 4 str.)</button>
+        <button class="chip-btn" data-smp="both" onclick="setSmp('both')">📁 + 📖 Oboje</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pagesContainer"></div>
+
+  <script>
+    let selectedVer = 'ALL';
+    let selectedSmp = 'mapa';
+
+    const LABELS = {
+      D1: 'PREDLOG D1 — Naslov faze + zračne alineje + ravna črta vmes',
+      D2: 'PREDLOG D2 — Levi stolpec FAZA + desno alineje + črte vmes',
+      D3: 'PREDLOG D3 — Minimalistični seznam s črticami in ☐ kvadratkom'
+    };
+
+    const DATA = {
+      mapa: {
+        customer: 'LDD Communication GmbH',
+        customerCode: 'AT-0412',
+        address: 'Gewerbegebiet Süd 1, 4664 Oberweis-Gmunden',
+        email: 'nina.eichmayr@ldd.at',
+        dn: '26-1842',
+        date: '22. december 2026',
+        deadline: '8. 1. 2027',
+        status: 'PONATIS!',
+        urgent: false,
+        subStatus: 'Print za tiskarja! SDN 25-0911',
+        title: 'Umschlag/Mappe Beratungstool, 3 Sorten',
+        summaryBullets: [
+          'Naklada: <strong>4.800 kos</strong> &nbsp;(3 sorte: A 2.000 kos, B 1.800 kos, C 1.000 kos)',
+          'Odprt format: <strong>297 × 420 mm</strong> &nbsp;|&nbsp; Zaprt format: <strong>210 × 297 mm</strong>',
+          'Material: <strong>350g mat premazni</strong> &nbsp;|&nbsp; Tisk: <strong>4/4 + 2× mutacija 4/4</strong>',
+          'Opomba: <strong>Paziti na barvno usklajenost s starim DN 25-0911. Žleb 5 mm na hrbtu.</strong>'
+        ],
+        quoteNum: '1694/26',
+        unitPrice: '0,2902 €',
+        per1000: '290,20 €',
+        totalPrice: '1.392,96 €',
+        preparedBy: 'Darko Sužnik',
+        phases: [
+          {
+            title: '06 RAZREZ PAPIRJA',
+            shortDept: '06 RAZREZ',
+            time: '',
+            bullets: [
+              'Iz skladišča: <strong>1.790 pol</strong> osnovnega formata <strong>70 × 100 cm SB</strong> (350g mat)',
+              'Razrezati na: <strong>3.580 tiskovnih pol</strong> formata <strong>69,8 × 49,8 cm</strong> &nbsp;(2 iz pole • 2 stavka na poli)'
+            ]
+          },
+          {
+            title: 'OFFSET TISK — STROJ S8',
+            shortDept: 'TISK (S8)',
+            time: 'priprava: 0,75 h  |  tisk: 1,20 h',
+            bullets: [
+              'Barve in način: <strong>4/4 + 2× mutacija 4/4</strong> — obračanje (2× skozi stroj)',
+              'Offset plošče (S8): <strong>12 kos</strong>',
+              'Tiskarske pole: <strong>2.400 neto + 1.180 dodatek = 3.580 tisk. pol</strong>'
+            ]
+          },
+          {
+            title: 'CILINDER (IZSEK IN ŽLEB)',
+            shortDept: 'CILINDER',
+            time: 'priprava: 1,0 h  |  delo: 1,8 h',
+            bullets: [
+              'Izsek + žleb z obstoječim orodjem <strong>št. 418</strong>',
+              'Količina za izsek: <strong>2.400 pol</strong> (+ 80 pol dodatka)'
+            ]
+          },
+          {
+            title: 'ZGIBANJE',
+            shortDept: 'ZGIBANJE',
+            time: 'delo: 0,5 h',
+            bullets: [
+              '<strong>1× zgibano</strong> po žlebu na končni format 210 × 297 mm',
+              'Količina: <strong>4.800 kos</strong> — <strong>ločiti po 3 sortah</strong> (ne mešati med sabo!)'
+            ]
+          },
+          {
+            title: 'PAKIRANJE IN ODPREMA',
+            shortDept: 'PAKIRANJE',
+            time: '',
+            bullets: [
+              'Pakiranje: v škatle, vsaka sorta posebej označena z nalepko',
+              'Dostava na naslov: <strong>Gewerbegebiet Süd 1, 4664 Oberweis-Gmunden</strong>',
+              '<strong>Izdobaviti točno naročeno količino!</strong> &nbsp;•&nbsp; Obvezno par vzorcev tiskovine v nalog!'
+            ]
+          }
+        ]
+      },
+      brosura: {
+        customer: 'Turistično združenje Slovenije',
+        customerCode: 'SI-1108',
+        address: 'Miklošičeva cesta 38, 1000 Ljubljana',
+        email: 'narocila@tzs.si',
+        dn: '26-1855',
+        date: '22. december 2026',
+        deadline: '12. 1. 2027',
+        status: 'NUJNO! NOVO!',
+        urgent: true,
+        subStatus: 'Print za tiskarja! AK-JPG montaže!',
+        title: 'Katalog Zimska doživetja 2027 (32 + 4 str.)',
+        summaryBullets: [
+          'Naklada: <strong>3.000 brošur</strong> &nbsp;|&nbsp; Obseg: <strong>32 strani vložek + 4 strani ovitek</strong>',
+          'Zaprt format: <strong>210 × 297 mm (A4)</strong> &nbsp;|&nbsp; Odprt format: <strong>420 × 297 mm</strong>',
+          'Opomba: <strong>Ovitek gre po tisku na mat plastifikacijo 1/0 (zunaj), nato ril in šivanje z 2 sponkama.</strong>'
+        ],
+        quoteNum: '1702/26',
+        unitPrice: '0,8420 €',
+        per1000: '842,00 €',
+        totalPrice: '2.526,00 €',
+        preparedBy: 'Darko Sužnik',
+        phases: [
+          {
+            title: '06 RAZREZ PAPIRJA (LISTI + OVITEK)',
+            shortDept: '06 RAZREZ',
+            time: '',
+            bullets: [
+              '<strong>LISTI (135g mat):</strong> iz skladišča <strong>3.320 pol</strong> (70 × 100 cm BB) ➔ <strong>3.320 tisk. pol</strong> 70 × 100 cm (1 iz pole • 16 str./polo)',
+              '<strong>OVITEK (250g mat):</strong> iz skladišča <strong>880 pol</strong> (70 × 100 cm SB) ➔ <strong>1.760 tisk. pol</strong> 69,8 × 49,8 cm (2 iz pole • 2 ovitka/polo)'
+            ]
+          },
+          {
+            title: 'TISK LISTOV — STROJ S8',
+            shortDept: 'TISK LISTI (S8)',
+            time: 'priprava: 1,50 h  |  tisk: 0,75 h',
+            bullets: [
+              'Obseg: <strong>32 strani = 2 celi formi × 16 str.</strong> &nbsp;•&nbsp; Offset plošče (S8): <strong>16 kos</strong>',
+              'Barve: <strong>4/4 Šen Vider</strong> (1 prehod obojestransko, 1× skozi stroj)',
+              'Tiskarske pole: <strong>3.000 neto + 320 dodatek = 3.320 tisk. pol</strong> (1.500 neto na formo)'
+            ]
+          },
+          {
+            title: 'TISK OVITKA — STROJ S4',
+            shortDept: 'TISK OVITEK (S4)',
+            time: 'priprava: 0,75 h  |  tisk: 0,75 h',
+            bullets: [
+              'Obseg: <strong>4 strani</strong> (2 ovitka na poli) &nbsp;•&nbsp; Offset plošče (S4): <strong>8 kos</strong>',
+              'Barve: <strong>4/4 prvi/drugi</strong> (2× skozi stroj)',
+              'Tiskarske pole: <strong>1.500 neto + 260 dodatek = 1.760 tisk. pol</strong>'
+            ]
+          },
+          {
+            title: 'PLASTIFIKACIJA IN RIL (OVITEK)',
+            shortDept: 'PLASTIF. + RIL',
+            time: 'priprava: 0,5 h  |  delo: 2,5 h',
+            bullets: [
+              '<strong>Mat plastifikacija 1/0</strong> po zunanji strani ovitka (1.760 pol)',
+              '<strong>Rilmašina:</strong> 1× ril po sredini ovitka (3.000 kos)'
+            ]
+          },
+          {
+            title: 'ZGIBANJE, ZNAŠANJE IN ŠIVANJE',
+            shortDept: 'KNJIGOVEZNICA',
+            time: 'priprava: 1,0 h  |  delo: 2,3 h',
+            bullets: [
+              '<strong>Zgibanje listov:</strong> 3× križno zgibanje — <strong>6.000 zgibnih pol</strong> (2 formi × 3.000 kos)',
+              '<strong>Vezava:</strong> znašanje 2 pol + ovitek, <strong>2× žična sponka v hrbet</strong> in 3-stranski porez na 210 × 297 mm (<strong>3.000 kos</strong>)'
+            ]
+          },
+          {
+            title: 'PAKIRANJE IN ODPREMA',
+            shortDept: 'PAKIRANJE',
+            time: '',
+            bullets: [
+              'Pakiranje: <strong>60× škatla po 50 kos</strong> na 2× Euro paleti',
+              'Dostava: <strong>Miklošičeva cesta 38, 1000 Ljubljana</strong> (pred dostavo pokliči!)',
+              '<strong>Izdobaviti točno naročeno količino!</strong> &nbsp;•&nbsp; Obvezno par vzorcev tiskovine v nalog!'
+            ]
+          }
+        ]
+      }
+    };
+
+    function renderHeaderBlock(s, badge) {
+      return `
+        <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:5px;">[${badge}]</div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #000; padding-bottom:7px; margin-bottom:10px;">
+          <div style="font-size:12px; line-height:1.35;">
+            <div style="font-weight:700; font-size:13.5px;">${s.customer} <span style="font-weight:400; color:#475569;">(${s.customerCode})</span></div>
+            <div>${s.address}</div>
+            <div>${s.email}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:14.5px; font-weight:800;">Tiskarna PETRIČ</div>
+            <div style="font-size:19px; font-weight:900; text-decoration:underline; margin-top:2px;">D.N.: ${s.dn}</div>
+            <div style="font-size:11.5px; font-style:italic; font-weight:700;">${s.date}</div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <div style="font-size:18px; font-weight:800; color:#000;">${s.title}</div>
+          <div style="text-align:right; font-size:13px;">
+            <span>Rok izdelave: <strong style="font-size:14.5px;">${s.deadline}</strong></span>
+            &nbsp;&nbsp;|&nbsp;&nbsp;
+            <strong style="text-decoration:underline;">${s.status}</strong>
+            <span style="font-style:italic; font-size:11.5px; margin-left:4px;">(${s.subStatus})</span>
+          </div>
+        </div>
+
+        <ul style="margin:0 0 10px 0; padding-left:18px; list-style-type:disc; font-size:12px; line-height:1.55;">
+          ${s.summaryBullets.map(b => `<li>${b}</li>`).join('')}
+        </ul>
+      `;
+    }
+
+    function renderFooterBlock(s) {
+      return `
+        <div style="border-top:2px solid #000; margin-top:6px; padding-top:7px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:11.5px;">
+          <span><strong>Št. ponudbe:</strong> ${s.quoteNum}</span>
+          <span><strong>Cena za kos:</strong> ${s.unitPrice}</span>
+          <span><strong>Cena za 1.000 kos:</strong> ${s.per1000}</span>
+          <span><strong>Skupaj:</strong> ${s.totalPrice}</span>
+          <span style="font-style:italic;">Pripravil: ${s.preparedBy}</span>
+        </div>
+      `;
+    }
+
+    function renderD1(s, badge) {
+      const sections = s.phases.map((ph, i) => `
+        <div style="border-top:1.2px solid #000; padding:9px 0;">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
+            <div style="font-size:13px; font-weight:800; letter-spacing:0.2px;">
+              ${i + 1}. ${ph.title}
+            </div>
+            ${ph.time ? `<div style="font-size:11.5px; font-weight:700;">${ph.time}</div>` : ''}
+          </div>
+          <ul style="margin:0; padding-left:22px; list-style-type:disc; font-size:12px; line-height:1.58;">
+            ${ph.bullets.map(b => `<li style="margin-bottom:2px;">${b}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+
+      return `${renderHeaderBlock(s, badge)}${sections}${renderFooterBlock(s)}`;
+    }
+
+    function renderD2(s, badge) {
+      const rows = s.phases.map((ph) => `
+        <div style="border-top:1px solid #000; padding:10px 0; display:grid; grid-template-columns: 150px 1fr; gap:14px; align-items:start;">
+          <div>
+            <div style="font-size:12.5px; font-weight:800;">${ph.shortDept}</div>
+            ${ph.time ? `<div style="font-size:11px; color:#334155; margin-top:3px; line-height:1.35;">${ph.time.replace('  |  ', '<br>')}</div>` : ''}
+          </div>
+          <ul style="margin:0; padding-left:18px; list-style-type:disc; font-size:12px; line-height:1.58;">
+            ${ph.bullets.map(b => `<li style="margin-bottom:2px;">${b}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+
+      return `${renderHeaderBlock(s, badge)}${rows}${renderFooterBlock(s)}`;
+    }
+
+    function renderD3(s, badge) {
+      const sections = s.phases.map((ph) => `
+        <div style="border-top:1px dashed #000; padding:10px 0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <div style="font-size:13px; font-weight:800; display:flex; align-items:center; gap:8px;">
+              <span style="display:inline-block; width:13px; height:13px; border:1.5px solid #000;"></span>
+              <span>${ph.title}</span>
+            </div>
+            ${ph.time ? `<div style="font-size:11.5px; font-weight:700;">[ ${ph.time} ]</div>` : ''}
+          </div>
+          <div style="padding-left:24px; font-size:12px; line-height:1.6;">
+            ${ph.bullets.map(b => `<div>— &nbsp;${b}</div>`).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      return `${renderHeaderBlock(s, badge)}${sections}${renderFooterBlock(s)}`;
+    }
+
+    function renderOne(ver, smpKey) {
+      const s = DATA[smpKey];
+      const badge = LABELS[ver];
+      if (ver === 'D1') return renderD1(s, badge);
+      if (ver === 'D2') return renderD2(s, badge);
+      return renderD3(s, badge);
+    }
+
+    function renderAll() {
+      document.querySelectorAll('[data-ver]').forEach(b => b.classList.toggle('active', b.dataset.ver === selectedVer));
+      document.querySelectorAll('[data-smp]').forEach(b => b.classList.toggle('active', b.dataset.smp === selectedSmp));
+
+      const vers = selectedVer === 'ALL' ? ['D1', 'D2', 'D3'] : [selectedVer];
+      const smps = selectedSmp === 'both' ? ['mapa', 'brosura'] : [selectedSmp];
+
+      const pages = [];
+      smps.forEach(sk => {
+        vers.forEach(vk => {
+          pages.push(`<div class="a4-sheet">${renderOne(vk, sk)}</div>`);
+        });
+      });
+      document.getElementById('pagesContainer').innerHTML = pages.join('');
+    }
+
+    function setVer(v) { selectedVer = v; renderAll(); }
+    function setSmp(s) { selectedSmp = s; renderAll(); }
+
+    renderAll();
+  </script>
+</body>
+</html>
