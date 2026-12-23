@@ -1141,6 +1141,9 @@
                         <button type="button" id="btn-basket-update-inline" onclick="updateActiveBasketItem()" style="display: none; background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer;" title="Ročno posodobi trenutno naloženo postavko v košarici">
                             💾 Posodobi
                         </button>
+                        <button type="button" id="btn-new-item-same-quote-inline" onclick="clearForNextItemInSameQuote()" style="background: rgba(14, 165, 233, 0.2); border: 1px solid #0ea5e9; color: #7dd3fc; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer;" title="Počisti parametre izdelka (papir, format, dimenzije, naklado, dodelavo...) za vnos nove postavke pod isto številko ponudbe">
+                            ➕ Nova postavka
+                        </button>
                         <button type="button" onclick="toggleProjectsDropdown()" style="background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; color: #93c5fd; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer;" title="Preklopi med drugimi shranjenimi ponudbami">
                             📂 Druge ponudbe
                         </button>
@@ -2108,6 +2111,11 @@
                 title="Shrani spremembe v trenutno naloženo postavko košarice">
                 💾 POSODOBI
             </button>
+            <button class="calculate-btn" type="button" onclick="clearForNextItemInSameQuote()"
+                style="margin: 0; width: auto; background: #0ea5e9; padding: 0.6rem 1.2rem; font-size:1rem; font-weight: bold; box-shadow: 0 4px 15px rgba(14, 165, 233, 0.4);"
+                title="Počisti parametre izdelka (papir, format, dimenzije, naklado, dodelavo...), številka ponudbe, stranka in košarica pa ostanejo">
+                ➕ NOVA POSTAVKA
+            </button>
             <button class="calculate-btn" onclick="printQuote()" id="btn-open-quote"
                 style="margin: 0; width: auto; background: #3b82f6; padding: 0.6rem 1.5rem; font-size:1rem; font-weight: bold; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);"
                 title="Odpri/Natisni ponudbo">
@@ -2998,6 +3006,147 @@
                 g_editedQuoteHTML = '';
                 g_editedQuoteATHTML = '';
                 renderBasket();
+            }
+        }
+        function clearForNextItemInSameQuote() {
+            const nameVal = (document.getElementById('calc-project-name')?.value || '').trim();
+            const hasActiveItem = g_activeBasketItemId !== null && quoteBasket.some(x => x.id === g_activeBasketItemId);
+            const msg = (!hasActiveItem && nameVal)
+                ? `Počistim parametre trenutnega izdelka (papir, format, dimenzije, naklado, dodelavo ...) za vnos nove postavke?\n\nŠtevilka ponudbe, stranka, glava in košarica ostanejo ohranjeni.\n\n(Opomba: Če "${nameVal}" še ni v košarici, kliknite Prekliči in najprej 🛒 KOŠARICA.)`
+                : `Počistim parametre trenutnega izdelka (papir, format, dimenzije, naklado, dodelavo ...) za vnos nove postavke?\n\nŠtevilka ponudbe, stranka, glava in košarica ostanejo ohranjeni.`;
+            if (!confirm(msg)) return;
+
+            window.g_suppressBasketAutoSync = true;
+            try {
+                // Odklopi trenutno naloženo postavko košarice, da se prejšnja ne prepiše
+                if (g_basketSyncTimer) { clearTimeout(g_basketSyncTimer); g_basketSyncTimer = null; }
+                g_activeBasketItemId = null;
+
+                const setVal = (id, val) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.value = val;
+                    if (typeof updateInputStyles === 'function') updateInputStyles(el);
+                };
+                const setChk = (id, checked) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.checked = !!checked;
+                };
+
+                // Izdelek in dimenzije
+                setVal('calc-project-name', '');
+                setVal('calc-product-code', '');
+                setVal('calc-material-desc', '');
+                setVal('calc-product-shape', 'rect');
+                if (typeof syncProductShapeUI === 'function') syncProductShapeUI('rect', false);
+                setVal('width', '');
+                setVal('height', '');
+                setVal('round-diameter', '');
+                setVal('folded-width', '');
+                setVal('folded-height', '');
+                setVal('bleed', '2');
+                setVal('gripper', '10');
+                setVal('quantity', '');
+                setVal('ordered-quantity', '');
+                setVal('items-per-sheet', '0');
+
+                // Osnovna pola, format in tisk
+                setVal('calc-source-presets', '');
+                setVal('calc-source-w', '');
+                setVal('calc-source-h', '');
+                setVal('calc-source-yield', '2');
+                setVal('machine-format', 'auto');
+                setVal('item-orientation', 'auto');
+                setVal('calc-machine-passes', 'auto');
+                setVal('calc-color-front', '0');
+                setVal('calc-color-back', '0');
+                setChk('calc-is-obrat', false);
+                setChk('calc-is-sv', false);
+
+                // Papir 1
+                setVal('calc-paper-price', '');
+                setVal('calc-paper-unit', 'ton');
+                setVal('calc-paper-weight', '');
+                setVal('calc-paper-type', '');
+                setVal('calc-material-code', '');
+                setVal('calc-paper-waste-manual', '');
+                setVal('calc-paper-waste', '0');
+                setVal('calc-given-sheets', '');
+                setVal('calc-ordered-sheets', '');
+                setChk('calc-paper-pack-enabled', false);
+
+                // Papir 2 (kaširanje)
+                setChk('calc-paper2-enable', false);
+                setVal('calc-paper2-price', '');
+                setVal('calc-paper2-unit', 'ton');
+                setVal('calc-paper2-weight', '');
+                setVal('calc-paper2-type', '');
+                setVal('calc-paper2-code', '');
+                setVal('calc-paper2-waste-manual', '');
+                if (typeof togglePaper2Section === 'function') togglePaper2Section();
+
+                // Plošče in mutacije
+                setVal('calc-plates-num', '0');
+                setVal('calc-mut-type', '');
+                setVal('calc-mut-qty', '0');
+                setVal('calc-mut-plates', '0');
+                setVal('calc-mut-breakdown', '');
+                setVal('calc-mut-dodatek', '');
+                const mutWarn = document.getElementById('calc-mut-warning');
+                if (mutWarn) mutWarn.style.display = 'none';
+
+                // Izbirna dodelava (osnovni razrez/predrez/pakiranje ostaneta privzeto vklopljena)
+                const optionalFinish = [
+                    'cilinder', 'tool', 'ril', 'zgibanje', 'zasek-grafotehna',
+                    'lepljenje', 'spiral', 'extra', 'dodatna-dela', 'trdavezava',
+                    'uv', 'uv2', 'personalization', 'lam', 'delivery', 'del-fixed'
+                ];
+                optionalFinish.forEach(type => {
+                    setChk('f-' + type + '-active', false);
+                    const row = document.getElementById('row-finish-' + type);
+                    if (row) row.classList.remove('active');
+                });
+                setVal('f-dodatna-dela-desc', '');
+                setVal('f-dodatna-dela-sheets', '');
+                setVal('f-dodatna-dela-kom', '');
+                setVal('f-dodatna-dela-price', '0.00');
+                setVal('f-dodatna-dela-total', '0.00');
+                setVal('f-tool-cost', '');
+                setVal('f-zasek-grafotehna-total', '');
+                setVal('f-zasek-grafotehna-klise', '');
+                setVal('f-personalization-qty', '');
+
+                // Počisti začasne postavitve in predoglede za prejšnji izdelek
+                g_manualLayout = null;
+                window.g_currentSortImposition = null;
+                const sortBadge = document.getElementById('sort-imposition-active-badge');
+                if (sortBadge) sortBadge.style.display = 'none';
+                g_editedQuoteHTML = '';
+                g_editedQuoteATHTML = '';
+                g_editedWorkOrderHTML = '';
+
+                // Ponastavi vizualizacijo in povzetek cen
+                const hideEl = id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; };
+                hideEl('source-layout-container');
+                hideEl('machine-layout-container');
+                hideEl('stats');
+                const emptyState = document.getElementById('empty-state');
+                if (emptyState) emptyState.style.display = 'block';
+                const setText = (id, t) => { const el = document.getElementById(id); if (el) el.innerText = t; };
+                setText('res-sheet-mini', '-');
+                setText('res-count-mini', '-');
+                setText('res-usage-mini', '-');
+                setText('sticky-qty-old', '-');
+                setText('sticky-price-per-item-old', '0.0000 €');
+                setText('sticky-price-total-old', '0.00 €');
+
+                renderBasket();
+                if (typeof switchCalcTab === 'function') switchCalcTab('papir-plosce');
+                const nameInput = document.getElementById('calc-project-name');
+                if (nameInput) nameInput.focus();
+            } finally {
+                window.g_suppressBasketAutoSync = false;
             }
         }
         function updateBasketActionButtons() {
