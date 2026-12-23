@@ -11739,6 +11739,197 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
                                 if (window.opener && !window.opener.closed) {
 
+                                    window.opener[${JSON.stringify(editedHTMLVar)}] = area.innerHTML;
+
+                                    if(typeof window.opener.updateCustomDocsPreview === 'function') {
+
+                                        window.opener.updateCustomDocsPreview();
+
+                                    }
+
+                                }
+
+                            };
+
+                            area.addEventListener('click', function(e) {
+
+                                if (waitingForPaste && moveData) {
+
+                                    e.preventDefault();
+
+                                    const sel = window.getSelection();
+
+                                    if (sel.rangeCount) {
+
+                                        const range = sel.getRangeAt(0);
+
+                                        range.deleteContents();
+
+                                        range.insertNode(moveData);
+
+                                        
+
+                                        waitingForPaste = false;
+
+                                        moveData = null;
+
+                                        area.classList.remove('waiting-for-paste');
+
+                                        
+
+                                        const btn = document.getElementById('btn-move-text');
+
+                                        if (btn) {
+
+                                            btn.innerText = "PREMAKNI";
+
+                                            btn.style.background = "#3b82f6";
+
+                                        }
+
+                                        if (typeof sync === 'function') sync();
+
+                                    }
+
+                                }
+
+                            });
+
+                            
+
+                            area.addEventListener('input', sync);
+
+                            area.addEventListener('blur', sync);
+
+                            window.addEventListener('beforeunload', sync);
+
+                        }
+
+
+
+                        document.addEventListener('keydown', function(e) {
+
+                            if (e.key === 'Enter') {
+
+                                let selection = window.getSelection();
+
+                                if (!selection.rangeCount) return;
+
+                                let container = selection.getRangeAt(0).commonAncestorContainer;
+
+                                while (container && container !== document.body) {
+
+                                    if (container.nodeType === 1 && container.getAttribute('contenteditable') === 'true') {
+
+                                        break;
+
+                                    }
+
+                                    container = container.parentNode;
+
+                                }
+
+                                if (container && container !== document.body) {
+
+                                    e.preventDefault();
+
+                                    document.execCommand('insertLineBreak', false, null);
+
+                                }
+
+                            }
+
+                        });
+
+
+
+                        
+                        function saveQuoteToDisk() {
+                            try {
+                                var area = document.querySelector('.editable-area');
+                                var content = area ? area.innerHTML : document.body.innerHTML;
+                                var fileName = 'ponudba.doc';
+                                try {
+                                    if (window.opener && typeof window.opener.buildStandardFileName === 'function') {
+                                        fileName = window.opener.buildStandardFileName('.doc');
+                                    } else if (typeof buildStandardFileName === 'function') {
+                                        fileName = buildStandardFileName('.doc');
+                                    } else {
+                                        fileName = (document.title || 'ponudba').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.doc';
+                                    }
+                                } catch (nameErr) {
+                                    fileName = (document.title || 'ponudba').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.doc';
+                                }
+                                if (!fileName.endsWith('.doc')) fileName += '.doc';
+
+                                try {
+                                    if (window.opener && !window.opener.closed && typeof window.opener.downloadWordDoc === 'function') {
+                                        window.opener.downloadWordDoc(fileName, content);
+                                        return;
+                                    }
+                                } catch (opErr) {
+                                    console.warn('Opener downloadWordDoc call failed:', opErr);
+                                }
+
+                                if (typeof downloadWordDoc === 'function') {
+                                    downloadWordDoc(fileName, content);
+                                }
+                            } catch (e) {
+                                alert("Napaka pri shranjevanju: " + e.message);
+                            }
+                        }
+
+                        async function downloadWordDoc(filename, htmlContent) {
+                            try {
+                                let name = filename || 'dokument.doc';
+                                if (!name.endsWith('.doc')) name += '.doc';
+                                let fullHtml = "<!DOCTYPE html><html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>" + name + "</title><style>body { font-family: Arial, sans-serif; margin: 0; padding: 10px; } table { width: 100%; border-collapse: collapse; } td, th { padding: 4px; }</style></head><body>" + htmlContent + "</body></html>";
+                                
+                                try {
+                                    const srvRes = await fetch('http://127.0.0.1:8095', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ filename: name, content: fullHtml, type: 'word' })
+                                    });
+                                    if (srvRes.ok) {
+                                        const srvData = await srvRes.json();
+                                        if (srvData && srvData.status === 'success') {
+                                            const currYr = new Date().getFullYear();
+                                            alert("✓ Shranjeno v Word na server Srečko (PONUDBE " + currYr + "):\nDatoteka: " + name);
+                                            return;
+                                        }
+                                    }
+                                } catch (srvErr) {
+                                    console.log('Server save word failed from popup:', srvErr);
+                                }
+
+                                let base64 = btoa(unescape(encodeURIComponent('\ufeff' + fullHtml)));
+                                let dataUri = 'data:application/msword;base64,' + base64;
+                                let a = document.createElement('a');
+                                a.href = dataUri;
+                                a.download = name;
+                                document.body.appendChild(a);
+                                a.click();
+                                setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
+                            } catch (e) {
+                                alert("Napaka pri prenosu Word datoteke: " + e.message);
+                            }
+                        }
+
+                    <` + `/script>
+                    ` : ''}
+
+                </body></html>`;
+
+        }
+
+
+
+                function checkForeignBasketBeforeQuote() {
+            if (typeof quoteBasket !== 'undefined' && Array.isArray(quoteBasket) && quoteBasket.length > 0 &&
+                (typeof g_activeBasketItemId === 'undefined' || g_activeBasketItemId === null) &&
+                !quoteBasket.some(it => (it.type || '').toLowerCase().includes('tenovis'))) {
+                const names = quoteBasket.map(it => it.name || it.type || 'postavka').slice(0, 4).join(', ');
                 const clearOld = confirm(
                     `V košarici so še stare postavke iz drugega kalkulatorja (${names}).\n\n` +
                     `Klikni "V redu", da izprazniš košarico in odpreš ponudbo za TRENUTNO kalkulacijo TENOVIS.\n` +

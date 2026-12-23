@@ -11315,6 +11315,181 @@
 
                 if (q.length > 0) {
                     var starts = [];
+                    var contains = [];
+                    for (var k = 0; k < customers.length; k++) {
+                        var c = customers[k];
+                        var cLower = c.toLowerCase();
+                        if (cLower.indexOf(q) === 0) {
+                            starts.push(c);
+                        } else if (cLower.indexOf(q) > 0) {
+                            contains.push(c);
+                        }
+                    }
+                    starts.sort(function (a, b) { return a.localeCompare(b, 'sl'); });
+                    contains.sort(function (a, b) { return a.localeCompare(b, 'sl'); });
+                    displayList = starts.concat(contains);
+                } else {
+                    displayList = customers.slice();
+                    displayList.sort(function (a, b) { return a.localeCompare(b, 'sl'); });
+                }
+
+                if (displayList.length === 0) {
+                    var cleanQ = q.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                    var msg = q.length > 0 ? ('Ni najdenih strank za "' + cleanQ + '".') : 'Arhiv strank je prazen.';
+                    listDiv.innerHTML = '<div style="padding: 10px; color: #94a3b8; font-size: 0.85rem;">' + msg + '</div>';
+                    return;
+                }
+
+                for (var j = 0; j < displayList.length; j++) {
+                    var item = document.createElement('div');
+                    item.className = 'cust-dropdown-item';
+                    item.dataset.index = j;
+                    item.dataset.custName = displayList[j];
+                    item.style.padding = "8px 12px";
+                    item.style.cursor = "pointer";
+                    item.style.borderBottom = "1px solid #334155";
+                    item.style.fontSize = "0.9rem";
+                    item.style.display = "flex";
+                    item.style.justifyContent = "space-between";
+                    item.style.alignItems = "center";
+                    item.style.transition = "background-color 0.1s ease";
+
+                    var nameSpan = document.createElement('span');
+                    nameSpan.innerText = displayList[j];
+                    nameSpan.style.flex = "1";
+                    item.appendChild(nameSpan);
+
+                    var delBtn = document.createElement('span');
+                    delBtn.innerHTML = '&#10006;'; // X icon
+                    delBtn.style.color = '#ef4444';
+                    delBtn.style.fontSize = '0.8rem';
+                    delBtn.style.padding = '2px 8px';
+                    delBtn.style.borderRadius = '4px';
+                    delBtn.style.cursor = 'pointer';
+                    delBtn.title = 'Odstrani stranko iz predpomnilnika';
+                    delBtn.onclick = (function (name) {
+                        return function (e) {
+                            e.stopPropagation();
+                            if (confirm('Ali res želite odstraniti stranko "' + name + '" iz arhiva? (Če je stranka shranjena v katerem od vaših projektov, se bo morda znova pojavila)')) {
+                                var cache = JSON.parse(localStorage.getItem('petric_customers_cache') || '[]');
+                                var idx = cache.indexOf(name);
+                                if (idx > -1) {
+                                    cache.splice(idx, 1);
+                                    localStorage.setItem('petric_customers_cache', JSON.stringify(cache));
+                                }
+                                if (typeof updateCustomerDatalist === 'function') updateCustomerDatalist();
+                                var curInput = document.getElementById('calc-customer');
+                                var curVal = curInput ? curInput.value : '';
+                                renderCustomerList(curVal);
+                            }
+                        };
+                    })(displayList[j]);
+                    delBtn.onmouseover = function () { this.style.background = '#fecaca'; };
+                    delBtn.onmouseout = function () { this.style.background = 'transparent'; };
+                    item.appendChild(delBtn);
+
+                    item.onclick = (function (name) {
+                        return function () {
+                            var curInput = document.getElementById('calc-customer');
+                            if (curInput) curInput.value = name;
+                            var dList = document.getElementById('cust-dropdown-list');
+                            if (dList) dList.style.display = 'none';
+                            if (typeof handleCustomerUpdate === 'function') handleCustomerUpdate(name);
+                        };
+                    })(displayList[j]);
+                    item.onmouseover = function () {
+                        var allItems = listDiv.querySelectorAll('.cust-dropdown-item');
+                        allItems.forEach(function (el) { el.classList.remove('active-item'); el.style.background = 'transparent'; });
+                        this.classList.add('active-item');
+                        this.style.background = "#334155";
+                    };
+                    item.onmouseout = function () {
+                        this.classList.remove('active-item');
+                        this.style.background = "transparent";
+                    };
+                    listDiv.appendChild(item);
+                }
+            } catch (e) {
+                var safeLog = (typeof logDebug === 'function') ? logDebug : console.error;
+                safeLog("Napaka renderCustomerList: " + e.message);
+            }
+        }
+
+        function updateCustomerDatalist() {
+            try {
+                var customers = getUnifiedCustomersList();
+
+                var dl = document.getElementById('customer-list');
+                if (dl) {
+                    dl.innerHTML = "";
+                    for (var j = 0; j < customers.length; j++) {
+                        var opt = document.createElement('option');
+                        opt.value = customers[j];
+                        dl.appendChild(opt);
+                    }
+                }
+                renderCustomerList();
+            } catch (e) {
+                var safeLog = (typeof logDebug === 'function') ? logDebug : console.error;
+                safeLog("Napaka updateCustomerDatalist: " + e.message);
+            }
+        }
+
+        function handleCustomerUpdate(val) {
+            try {
+                var custInput = document.getElementById('calc-customer');
+                if (!val) {
+                    if (custInput) custInput.dataset.lastCustomer = "";
+                    return;
+                }
+                var search = val.trim().toLowerCase();
+                var arhiv = getUnifiedCustomersData();
+
+                var foundMaterialCode = false;
+                var uniqueEmails = new Set();
+                var uniqueAddresses = new Set();
+                var lastEmail = "";
+                var lastAddress = "";
+
+                // 1. Zbiranje iz lokalnih arhivov
+                for (var i = 0; i < arhiv.length; i++) {
+                    var p = arhiv[i];
+                    if (p && p.customer && p.customer.trim().toLowerCase() === search) {
+                        // 1. Zbiranje e-mailov
+                        if (p.custEmail && p.custEmail.trim() !== "") {
+                            var emParts = p.custEmail.split(/[;,]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+                            for (var ei = 0; ei < emParts.length; ei++) {
+                                uniqueEmails.add(emParts[ei]);
+                                lastEmail = emParts[ei];
+                            }
+                        }
+                        // 2. Zbiranje naslovov
+                        if (p.custAddress && p.custAddress.trim() !== "") {
+                            var adr = p.custAddress.trim();
+                            uniqueAddresses.add(adr);
+                            lastAddress = adr;
+                        }
+
+                        // 3. Avtomatsko izpolnjevanje šifre
+                        if (!foundMaterialCode && p.materialCode && p.materialCode.trim().length > 1) {
+                            var target = document.getElementById('calc-material-code');
+                            if (target && (!target.value || target.value.trim() === "" || target.value.indexOf("npr.") !== -1)) {
+                                target.value = p.materialCode;
+                                foundMaterialCode = true;
+                            }
+                        }
+                    }
+                }
+
+                // 2. Zbiranje iz cache-a kontaktnih podatkov z diska in baze
+                try {
+                    var contactsCache = JSON.parse(localStorage.getItem('petric_customer_contacts_cache') || '{}');
+                    for (var cKey in contactsCache) {
+                        if (cKey === search || cKey === search.replace(/\s+/g, '') || (search.length > 4 && cKey.indexOf(search) === 0)) {
+                            var diskContact = contactsCache[cKey];
+                            if (diskContact) {
+                                if (Array.isArray(diskContact.emails)) {
+                                    for (var di = 0; di < diskContact.emails.length; di++) {
                                         var dem = diskContact.emails[di];
                                         if (dem && dem.trim()) {
                                             uniqueEmails.add(dem.trim());
