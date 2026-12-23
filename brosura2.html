@@ -1554,8 +1554,8 @@
 
                         <div style="display: flex; gap: 0.4rem; align-items: center;">
 
-                            <select
-                                onchange="if(this.value) { let p=this.value.split('x'); document.getElementById('calc-source-w').value=p[0]; document.getElementById('calc-source-h').value=p[1]; if(typeof filterAvailableFormats === 'function') filterAvailableFormats(); calculate(); }"
+                            <select id="calc-source-presets-listi"
+                                onchange="onSourcePresetChangeBrosura(this.value, 'listi');"
                                 style="padding: 0.5rem; background: rgba(0,0,0,0.2); border: 1px solid #3b82f6; color: white; border-radius: 6px; height: 48px; width: 140px; font-size: 1rem;">
 
                                 <option value="">Izberi...</option>
@@ -1580,14 +1580,16 @@
 
                                 <option value="450x640">450 x 640</option>
 
+                                <option value="custom">Po meri (vpis Š × V)...</option>
+
                             </select>
 
-                            <input type="number" id="calc-source-w" value="" placeholder="Š" oninput="calculate()"
+                            <input type="number" id="calc-source-w" value="" placeholder="Š" oninput="onCustomSourceInputBrosura('listi')"
                                 style="margin-left: 1.5rem; background: rgba(0,0,0,0.2); height: 48px; width: 110px; padding: 0.5rem; text-align: center; border-radius: 6px; border: 1px solid var(--glass-border); font-size: 1rem;">
 
                             <span>×</span>
 
-                            <input type="number" id="calc-source-h" value="" placeholder="V" oninput="calculate()"
+                            <input type="number" id="calc-source-h" value="" placeholder="V" oninput="onCustomSourceInputBrosura('listi')"
                                 style="background: rgba(0,0,0,0.2); height: 48px; width: 110px; padding: 0.5rem; text-align: center; border-radius: 6px; border: 1px solid var(--glass-border); font-size: 1rem;">
 
                         </div>
@@ -1600,8 +1602,8 @@
 
                         <div style="display: flex; gap: 0.4rem; align-items: center;">
 
-                            <select
-                                onchange="if(this.value) { let p=this.value.split('x'); document.getElementById('calc-source-cover-w').value=p[0]; document.getElementById('calc-source-cover-h').value=p[1]; if(typeof filterAvailableFormats === 'function') filterAvailableFormats(); calculate(); }"
+                            <select id="calc-source-presets-ovitek"
+                                onchange="onSourcePresetChangeBrosura(this.value, 'ovitek');"
                                 style="padding: 0.5rem; background: rgba(0,0,0,0.2); border: 1px solid #f43f5e; color: white; border-radius: 6px; height: 48px; width: 140px; font-size: 1rem;">
 
                                 <option value="">Izberi...</option>
@@ -1626,14 +1628,16 @@
 
                                 <option value="450x640">450 x 640</option>
 
+                                <option value="custom">Po meri (vpis Š × V)...</option>
+
                             </select>
 
-                            <input type="number" id="calc-source-cover-w" value="" placeholder="Š" oninput="calculate()"
+                            <input type="number" id="calc-source-cover-w" value="" placeholder="Š" oninput="onCustomSourceInputBrosura('ovitek')"
                                 style="margin-left: 1.5rem; background: rgba(0,0,0,0.2); height: 48px; width: 110px; padding: 0.5rem; text-align: center; border-radius: 6px; border: 1px solid var(--glass-border); font-size: 1rem;">
 
                             <span>×</span>
 
-                            <input type="number" id="calc-source-cover-h" value="" placeholder="V" oninput="calculate()"
+                            <input type="number" id="calc-source-cover-h" value="" placeholder="V" oninput="onCustomSourceInputBrosura('ovitek')"
                                 style="background: rgba(0,0,0,0.2); height: 48px; width: 110px; padding: 0.5rem; text-align: center; border-radius: 6px; border: 1px solid var(--glass-border); font-size: 1rem;">
 
                         </div>
@@ -1653,6 +1657,8 @@
                             style="width: 100%; height: 48px; font-size: 1rem;">
 
                             <option value="auto">Samodejno (B2 max)</option>
+
+                            <option value="custom">Po meri (osnovni format)</option>
 
                             <option value="900x640">900x640 (900 x 640 mm)</option>
 
@@ -1701,6 +1707,8 @@
                             style="width: 100%; height: 48px; font-size: 1rem;">
 
                             <option value="auto">Samodejno (B2 max)</option>
+
+                            <option value="custom">Po meri (osnovni format)</option>
 
                             <option value="900x640">900x640 (900 x 640 mm)</option>
 
@@ -4890,6 +4898,82 @@
             return bestLayout;
         }
 
+        function getCustomSourceSheetBrosura(prefix) {
+            const wId = prefix === 'ovitek' ? 'calc-source-cover-w' : 'calc-source-w';
+            const hId = prefix === 'ovitek' ? 'calc-source-cover-h' : 'calc-source-h';
+            const sw = parseFloat(document.getElementById(wId)?.value) || 0;
+            const sh = parseFloat(document.getElementById(hId)?.value) || 0;
+            if (sw > 0 && sh > 0) {
+                return { name: `Po meri (${sw}x${sh})`, w: sw, h: sh, family: "CUSTOM" };
+            }
+            return null;
+        }
+
+        function onSourcePresetChangeBrosura(val, prefix) {
+            const wId = prefix === 'ovitek' ? 'calc-source-cover-w' : 'calc-source-w';
+            const hId = prefix === 'ovitek' ? 'calc-source-cover-h' : 'calc-source-h';
+            const mId = prefix === 'ovitek' ? 'machine-format-cover' : 'machine-format';
+            const itemsId = prefix === 'ovitek' ? 'items-per-sheet-cover' : 'items-per-sheet';
+            const wEl = document.getElementById(wId);
+            const hEl = document.getElementById(hId);
+            const mEl = document.getElementById(mId);
+            const itemsEl = document.getElementById(itemsId);
+            if (val === 'custom') {
+                if (wEl) {
+                    wEl.style.borderColor = prefix === 'ovitek' ? '#f43f5e' : '#3b82f6';
+                    wEl.style.boxShadow = prefix === 'ovitek' ? '0 0 0 2px rgba(244, 63, 94, 0.35)' : '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                    wEl.focus();
+                    wEl.select();
+                }
+                if (hEl) {
+                    hEl.style.borderColor = prefix === 'ovitek' ? '#f43f5e' : '#3b82f6';
+                    hEl.style.boxShadow = prefix === 'ovitek' ? '0 0 0 2px rgba(244, 63, 94, 0.35)' : '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                }
+                if (itemsEl) itemsEl.value = '';
+                if (prefix === 'listi' && typeof resetLeavesSigSplit === 'function') resetLeavesSigSplit();
+                if (mEl && getCustomSourceSheetBrosura(prefix)) mEl.value = 'custom';
+                if (typeof filterAvailableFormats === 'function') filterAvailableFormats();
+                calculate();
+                return;
+            }
+            if (wEl) { wEl.style.borderColor = ''; wEl.style.boxShadow = ''; }
+            if (hEl) { hEl.style.borderColor = ''; hEl.style.boxShadow = ''; }
+            if (val) {
+                const p = val.split('x');
+                if (wEl) wEl.value = p[0];
+                if (hEl) hEl.value = p[1];
+                if (itemsEl) itemsEl.value = '';
+                if (prefix === 'listi' && typeof resetLeavesSigSplit === 'function') resetLeavesSigSplit();
+                if (mEl && mEl.value === 'custom') mEl.value = 'auto';
+                if (typeof filterAvailableFormats === 'function') filterAvailableFormats();
+                calculate();
+            }
+        }
+
+        function onCustomSourceInputBrosura(prefix) {
+            const wId = prefix === 'ovitek' ? 'calc-source-cover-w' : 'calc-source-w';
+            const hId = prefix === 'ovitek' ? 'calc-source-cover-h' : 'calc-source-h';
+            const pId = prefix === 'ovitek' ? 'calc-source-presets-ovitek' : 'calc-source-presets-listi';
+            const mId = prefix === 'ovitek' ? 'machine-format-cover' : 'machine-format';
+            const wEl = document.getElementById(wId);
+            const hEl = document.getElementById(hId);
+            const pEl = document.getElementById(pId);
+            const mEl = document.getElementById(mId);
+            const sw = wEl ? wEl.value.trim() : '';
+            const sh = hEl ? hEl.value.trim() : '';
+            if (pEl) {
+                const combo = (sw && sh) ? `${sw}x${sh}` : '';
+                const hasPreset = combo && Array.from(pEl.options).some(o => o.value === combo);
+                if (hasPreset) pEl.value = combo;
+                else if (sw || sh) pEl.value = 'custom';
+            }
+            if (mEl && pEl && pEl.value === 'custom' && getCustomSourceSheetBrosura(prefix)) {
+                mEl.value = 'custom';
+            }
+            if (typeof filterAvailableFormats === 'function') filterAvailableFormats();
+            calculate();
+        }
+
         function filterAvailableFormats() {
 
             // Za listi
@@ -4918,11 +5002,30 @@
                 const isObratL = document.getElementById('calc-is-obrat-leaves')?.checked || false;
                 const rawFamily = getPaperFamily(sw, sh);
 
+                const customSheetL = getCustomSourceSheetBrosura('listi');
+
                 for (let i = 0; i < options.length; i++) {
 
                     const val = options[i].value;
 
                     if (val === 'auto') continue;
+
+                    if (val === 'custom') {
+                        if (customSheetL) {
+                            options[i].text = `Po meri (${customSheetL.w} x ${customSheetL.h} mm)`;
+                            let fitsMachine = true;
+                            if (profile && profile.limitW) {
+                                fitsMachine = (customSheetL.w <= profile.limitW && customSheetL.h <= profile.limitH) || (customSheetL.h <= profile.limitW && customSheetL.w <= profile.limitH);
+                            }
+                            options[i].disabled = !fitsMachine;
+                            if (!fitsMachine && select.value === 'custom') select.value = 'auto';
+                        } else {
+                            options[i].text = 'Po meri (osnovni format)';
+                            options[i].disabled = true;
+                            if (select.value === 'custom') select.value = 'auto';
+                        }
+                        continue;
+                    }
 
                     const sheet = sheets.find(s => s.name === val);
 
@@ -4994,11 +5097,30 @@
                 const isObratC = document.getElementById('calc-is-obrat-cover')?.checked || false;
                 const rawFamilyC = getPaperFamily(swc, shc);
 
+                const customSheetC = getCustomSourceSheetBrosura('ovitek');
+
                 for (let i = 0; i < optionsCover.length; i++) {
 
                     const val = optionsCover[i].value;
 
                     if (val === 'auto') continue;
+
+                    if (val === 'custom') {
+                        if (customSheetC) {
+                            optionsCover[i].text = `Po meri (${customSheetC.w} x ${customSheetC.h} mm)`;
+                            let fitsMachine = true;
+                            if (profileCover && profileCover.limitW) {
+                                fitsMachine = (customSheetC.w <= profileCover.limitW && customSheetC.h <= profileCover.limitH) || (customSheetC.h <= profileCover.limitW && customSheetC.w <= profileCover.limitH);
+                            }
+                            optionsCover[i].disabled = !fitsMachine;
+                            if (!fitsMachine && selectCover.value === 'custom') selectCover.value = 'auto';
+                        } else {
+                            optionsCover[i].text = 'Po meri (osnovni format)';
+                            optionsCover[i].disabled = true;
+                            if (selectCover.value === 'custom') selectCover.value = 'auto';
+                        }
+                        continue;
+                    }
 
                     const sheet = sheets.find(s => s.name === val);
 
@@ -5271,6 +5393,12 @@
                     // Preveri še vir kot tiskovno polo (za primere po meri)
 
                     checkSheet({ name: "Vir (po meri)", w: sw, h: sh });
+
+                } else if (mFormat === 'custom') {
+
+                    let cs = getCustomSourceSheetBrosura('listi');
+
+                    if (cs) checkSheet(cs);
 
                 } else {
 
@@ -5597,7 +5725,10 @@
                 };
 
                 if (mFormatC === 'auto') sheets.forEach(checkCoverSheet);
-                else {
+                else if (mFormatC === 'custom') {
+                    let cs = getCustomSourceSheetBrosura('ovitek');
+                    if (cs) checkCoverSheet(cs);
+                } else {
                     let s = sheets.find(s => s.name === mFormatC);
                     if (s) checkCoverSheet(s);
                 }

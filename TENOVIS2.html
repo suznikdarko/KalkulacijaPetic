@@ -1510,6 +1510,8 @@
 
                         <option value="auto">Samodejno (B2 max)</option>
 
+                        <option value="custom">Po meri (osnovni format)</option>
+
                         <option value="718x509">718x509 (718 x 509 mm)</option>
 
                         <option value="B2" disabled="">B2 (698 x 498 mm)</option>
@@ -1597,17 +1599,19 @@
 
                             <option value="450x640">450 x 640</option>
 
+                            <option value="custom">Po meri (vpis Š × V)...</option>
+
                         </select>
 
                         <input type="number" id="calc-source-w" value="" placeholder="Š"
                             style="flex: 1; min-width: 70px; text-align: center; padding: 0.5rem; padding: 0.6rem 0.8rem;"
-                            oninput="filterAvailableFormats(); calculate();">
+                            oninput="onCustomSourceInput();">
 
                         <span style="color:var(--text-muted);">x</span>
 
                         <input type="number" id="calc-source-h" value="" placeholder="V"
                             style="flex: 1; min-width: 70px; text-align: center; padding: 0.5rem; padding: 0.6rem 0.8rem;"
-                            oninput="filterAvailableFormats(); calculate();">
+                            oninput="onCustomSourceInput();">
 
                     </div>
 
@@ -4708,19 +4712,79 @@
 
 
 
+        function getCustomSourceSheet() {
+            const sw = parseFloat(document.getElementById('calc-source-w')?.value) || 0;
+            const sh = parseFloat(document.getElementById('calc-source-h')?.value) || 0;
+            if (sw > 0 && sh > 0) {
+                return { name: `Po meri (${sw}x${sh})`, w: sw, h: sh, family: "CUSTOM" };
+            }
+            return null;
+        }
+
+        function onCustomSourceInput() {
+            const wEl = document.getElementById('calc-source-w');
+            const hEl = document.getElementById('calc-source-h');
+            const presetEl = document.getElementById('calc-source-presets');
+            const mFormatEl = document.getElementById('machine-format');
+            const sw = wEl ? wEl.value.trim() : '';
+            const sh = hEl ? hEl.value.trim() : '';
+            if (presetEl) {
+                const combo = (sw && sh) ? `${sw}x${sh}` : '';
+                const hasPreset = combo && Array.from(presetEl.options).some(o => o.value === combo);
+                if (hasPreset) {
+                    presetEl.value = combo;
+                } else if (sw || sh) {
+                    presetEl.value = 'custom';
+                }
+            }
+            if (mFormatEl && presetEl && presetEl.value === 'custom' && getCustomSourceSheet()) {
+                mFormatEl.value = 'custom';
+            }
+            filterAvailableFormats();
+            calculate();
+        }
+
         function applySourcePreset(val) {
 
             if (!val) return;
+
+            const wEl = document.getElementById('calc-source-w');
+            const hEl = document.getElementById('calc-source-h');
+            const itemsEl = document.getElementById('items-per-sheet');
+            const mFormatEl = document.getElementById('machine-format');
+
+            if (val === 'custom') {
+                if (wEl) {
+                    wEl.style.borderColor = '#3b82f6';
+                    wEl.style.boxShadow = '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                    wEl.focus();
+                    wEl.select();
+                }
+                if (hEl) {
+                    hEl.style.borderColor = '#3b82f6';
+                    hEl.style.boxShadow = '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                }
+                if (itemsEl) itemsEl.value = '';
+                if (mFormatEl && getCustomSourceSheet()) mFormatEl.value = 'custom';
+                filterAvailableFormats();
+                calculate();
+                return;
+            }
+
+            if (wEl) { wEl.style.borderColor = ''; wEl.style.boxShadow = ''; }
+            if (hEl) { hEl.style.borderColor = ''; hEl.style.boxShadow = ''; }
 
             const dims = val.split('x');
 
             if (dims.length === 2) {
 
-                if (document.getElementById('calc-source-w')) document.getElementById('calc-source-w').value = dims[0];
+                if (wEl) wEl.value = dims[0];
 
-                if (document.getElementById('calc-source-h')) document.getElementById('calc-source-h').value = dims[1];
+                if (hEl) hEl.value = dims[1];
 
-                if (document.getElementById('items-per-sheet')) document.getElementById('items-per-sheet').value = '';
+                if (itemsEl) itemsEl.value = '';
+
+                if (mFormatEl && mFormatEl.value === 'custom') mFormatEl.value = 'auto';
 
                 filterAvailableFormats();
 
@@ -4788,6 +4852,8 @@
 
             const sh = parseFloat(document.getElementById('calc-source-h')?.value) || 700;
 
+            const customSheet = getCustomSourceSheet();
+
             const select = document.getElementById('machine-format');
 
             const options = select.options;
@@ -4803,6 +4869,23 @@
                 const val = options[i].value;
 
                 if (val === 'auto') continue;
+
+                if (val === 'custom') {
+                    if (customSheet) {
+                        options[i].text = `Po meri (${customSheet.w} x ${customSheet.h} mm)`;
+                        let fitsMachine = true;
+                        if (profile && profile.maxW) {
+                            fitsMachine = (customSheet.w <= profile.maxW && customSheet.h <= profile.maxH) || (customSheet.h <= profile.maxW && customSheet.w <= profile.maxH);
+                        }
+                        options[i].disabled = !fitsMachine;
+                        if (!fitsMachine && select.value === 'custom') select.value = 'auto';
+                    } else {
+                        options[i].text = 'Po meri (osnovni format)';
+                        options[i].disabled = true;
+                        if (select.value === 'custom') select.value = 'auto';
+                    }
+                    continue;
+                }
 
                 const sheet = sheets.find(s => s.name === val);
 
@@ -4846,7 +4929,7 @@
 
             let sheetW = 700, sheetH = 500;
 
-            let sheet = sheets.find(s => s.name === mFormat);
+            let sheet = (mFormat === 'custom') ? getCustomSourceSheet() : sheets.find(s => s.name === mFormat);
 
             if (sheet) { sheetW = sheet.w; sheetH = sheet.h; }
 
@@ -5382,6 +5465,12 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
                         bestLayout = optimizeLayout(bestSheet.w, bestSheet.h, itemW, itemH, g, fMode);
 
                     }
+
+                } else if (mFormat === 'custom') {
+
+                    bestSheet = getCustomSourceSheet() || sheets[0];
+
+                    bestLayout = optimizeLayout(bestSheet.w, bestSheet.h, itemW, itemH, g, fMode);
 
                 } else {
 

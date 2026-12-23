@@ -662,6 +662,7 @@
                     <select id="sheet-format"
                         onchange="document.getElementById('cal-items-per-sheet').value=''; onSheetFormatChange()">
                         <option value="auto" selected>Samodejno (B2 max)</option>
+                        <option value="custom">Po meri (osnovni format)</option>
                         <option value="B1">B1 (1000 x 700 mm)</option>
                         <option value="900x640">900x640 (900 x 640 mm)</option>
                         <option value="718x509">718x509 (718 x 509 mm)</option>
@@ -685,6 +686,7 @@
                     <select id="sheet-format-cover"
                         onchange="document.getElementById('podkarton-items-per-sheet').value=''; calculate()">
                         <option value="auto" selected>Samodejno (B2 max)</option>
+                        <option value="custom">Po meri (osnovni format)</option>
                         <option value="B1">B1 (1000 x 700 mm)</option>
                         <option value="900x640">900x640 (900 x 640 mm)</option>
                         <option value="718x509">718x509 (718 x 509 mm)</option>
@@ -723,7 +725,7 @@
                     <label style="color: #60a5fa;">Osnovni format listi (Š x V)</label>
                     <div style="display: flex; gap: 0.4rem; align-items: center;">
                         <select id="calc-source-presets-listi"
-                            onchange="if(this.value){ const parts = this.value.split('x'); document.getElementById('calc-source-w').value = parts[0]; document.getElementById('calc-source-h').value = parts[1]; document.getElementById('cal-items-per-sheet').value = ''; calculate(); }"
+                            onchange="onSourcePresetChangeKoledar(this.value, 'listi');"
                             style="flex: 1.5; background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; color: #fff; border-radius: 8px; height: 35px;">
                             <option value="">Format...</option>
                             <option value="1000x700">1000 x 700</option>
@@ -738,17 +740,18 @@
                             <option value="640x450">640 x 450</option>
                             <option value="700x1060">700 x 1060</option>
                             <option value="598x498">598 x 498</option>
+                            <option value="custom">Po meri (vpis Š × V)...</option>
                         </select>
-                        <input id="calc-source-w" oninput="calculate()"
+                        <input id="calc-source-w" oninput="onCustomSourceInputKoledar('listi')"
                             style="background: rgba(0,0,0,0.2); height: 35px; flex: 1;" type="number" value="" />
                         <span>×</span>
-                        <input id="calc-source-h" oninput="calculate()"
+                        <input id="calc-source-h" oninput="onCustomSourceInputKoledar('listi')"
                             style="background: rgba(0,0,0,0.2); height: 35px; flex: 1;" type="number" value="" />
                     </div>
                     <label style="color: #f43f5e; margin-top: 0.8rem; display: block;">Osnovni format podkarton (Š x V)</label>
                     <div style="display: flex; gap: 0.4rem; align-items: center;">
                         <select id="calc-source-presets-podkarton"
-                            onchange="if(this.value){ const parts = this.value.split('x'); document.getElementById('calc-source-cover-w').value = parts[0]; document.getElementById('calc-source-cover-h').value = parts[1]; document.getElementById('podkarton-items-per-sheet').value = ''; calculate(); }"
+                            onchange="onSourcePresetChangeKoledar(this.value, 'podkarton');"
                             style="flex: 1.5; background: rgba(244, 63, 94, 0.2); border: 1px solid #f43f5e; color: #fff; border-radius: 8px; height: 35px;">
                             <option value="">Format...</option>
                             <option value="1000x700">1000 x 700</option>
@@ -763,11 +766,12 @@
                             <option value="640x450">640 x 450</option>
                             <option value="700x1060">700 x 1060</option>
                             <option value="598x498">598 x 498</option>
+                            <option value="custom">Po meri (vpis Š × V)...</option>
                         </select>
-                        <input id="calc-source-cover-w" oninput="calculate()"
+                        <input id="calc-source-cover-w" oninput="onCustomSourceInputKoledar('podkarton')"
                             style="background: rgba(0,0,0,0.2); height: 35px; flex: 1;" type="number" value="" />
                         <span>×</span>
-                        <input id="calc-source-cover-h" oninput="calculate()"
+                        <input id="calc-source-cover-h" oninput="onCustomSourceInputKoledar('podkarton')"
                             style="background: rgba(0,0,0,0.2); height: 35px; flex: 1;" type="number" value="" />
                     </div>
                 </div>
@@ -1505,7 +1509,107 @@
             '700x1000': { w: 1000, h: 700, label: '700x1000' }
         };
 
-        function resolveKoledarSheetDims(formatVal, itemW, itemH, gripper, bleed, orientation, printTech) {
+        function getCustomSourceSheetKoledar(prefix) {
+            const wId = prefix === 'podkarton' ? 'calc-source-cover-w' : 'calc-source-w';
+            const hId = prefix === 'podkarton' ? 'calc-source-cover-h' : 'calc-source-h';
+            const sw = parseFloat(document.getElementById(wId)?.value) || 0;
+            const sh = parseFloat(document.getElementById(hId)?.value) || 0;
+            if (sw > 0 && sh > 0) {
+                return { w: sw, h: sh, label: `Po meri (${sw} x ${sh} mm)` };
+            }
+            return null;
+        }
+
+        function updateCustomFormatOptionsKoledar() {
+            const pairs = [
+                { selectId: 'sheet-format', prefix: 'listi' },
+                { selectId: 'sheet-format-cover', prefix: 'podkarton' }
+            ];
+            for (const p of pairs) {
+                const sel = document.getElementById(p.selectId);
+                if (!sel) continue;
+                const opt = Array.from(sel.options).find(o => o.value === 'custom');
+                if (!opt) continue;
+                const cs = getCustomSourceSheetKoledar(p.prefix);
+                if (cs) {
+                    opt.text = cs.label;
+                    opt.disabled = false;
+                } else {
+                    opt.text = 'Po meri (osnovni format)';
+                    opt.disabled = true;
+                    if (sel.value === 'custom') sel.value = 'auto';
+                }
+            }
+        }
+
+        function onSourcePresetChangeKoledar(val, prefix) {
+            const wId = prefix === 'podkarton' ? 'calc-source-cover-w' : 'calc-source-w';
+            const hId = prefix === 'podkarton' ? 'calc-source-cover-h' : 'calc-source-h';
+            const mId = prefix === 'podkarton' ? 'sheet-format-cover' : 'sheet-format';
+            const itemsId = prefix === 'podkarton' ? 'podkarton-items-per-sheet' : 'cal-items-per-sheet';
+            const wEl = document.getElementById(wId);
+            const hEl = document.getElementById(hId);
+            const mEl = document.getElementById(mId);
+            const itemsEl = document.getElementById(itemsId);
+            if (val === 'custom') {
+                if (wEl) {
+                    wEl.style.borderColor = prefix === 'podkarton' ? '#f43f5e' : '#3b82f6';
+                    wEl.style.boxShadow = prefix === 'podkarton' ? '0 0 0 2px rgba(244, 63, 94, 0.35)' : '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                    wEl.focus();
+                    wEl.select();
+                }
+                if (hEl) {
+                    hEl.style.borderColor = prefix === 'podkarton' ? '#f43f5e' : '#3b82f6';
+                    hEl.style.boxShadow = prefix === 'podkarton' ? '0 0 0 2px rgba(244, 63, 94, 0.35)' : '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                }
+                if (itemsEl) itemsEl.value = '';
+                if (mEl && getCustomSourceSheetKoledar(prefix)) mEl.value = 'custom';
+                updateCustomFormatOptionsKoledar();
+                calculate();
+                return;
+            }
+            if (wEl) { wEl.style.borderColor = ''; wEl.style.boxShadow = ''; }
+            if (hEl) { hEl.style.borderColor = ''; hEl.style.boxShadow = ''; }
+            if (val) {
+                const parts = val.split('x');
+                if (wEl) wEl.value = parts[0];
+                if (hEl) hEl.value = parts[1];
+                if (itemsEl) itemsEl.value = '';
+                if (mEl && mEl.value === 'custom') mEl.value = 'auto';
+                updateCustomFormatOptionsKoledar();
+                calculate();
+            }
+        }
+
+        function onCustomSourceInputKoledar(prefix) {
+            const wId = prefix === 'podkarton' ? 'calc-source-cover-w' : 'calc-source-w';
+            const hId = prefix === 'podkarton' ? 'calc-source-cover-h' : 'calc-source-h';
+            const pId = prefix === 'podkarton' ? 'calc-source-presets-podkarton' : 'calc-source-presets-listi';
+            const mId = prefix === 'podkarton' ? 'sheet-format-cover' : 'sheet-format';
+            const wEl = document.getElementById(wId);
+            const hEl = document.getElementById(hId);
+            const pEl = document.getElementById(pId);
+            const mEl = document.getElementById(mId);
+            const sw = wEl ? wEl.value.trim() : '';
+            const sh = hEl ? hEl.value.trim() : '';
+            if (pEl) {
+                const combo = (sw && sh) ? `${sw}x${sh}` : '';
+                const hasPreset = combo && Array.from(pEl.options).some(o => o.value === combo);
+                if (hasPreset) pEl.value = combo;
+                else if (sw || sh) pEl.value = 'custom';
+            }
+            if (mEl && pEl && pEl.value === 'custom' && getCustomSourceSheetKoledar(prefix)) {
+                mEl.value = 'custom';
+            }
+            updateCustomFormatOptionsKoledar();
+            calculate();
+        }
+
+        function resolveKoledarSheetDims(formatVal, itemW, itemH, gripper, bleed, orientation, printTech, prefix = 'listi') {
+            if (formatVal === 'custom') {
+                const cs = getCustomSourceSheetKoledar(prefix);
+                if (cs) return cs;
+            }
             if (formatVal && formatVal !== 'auto' && KOLEDAR_SHEET_FORMATS[formatVal]) {
                 return KOLEDAR_SHEET_FORMATS[formatVal];
             }
@@ -1911,6 +2015,7 @@
         }
 
         function calculate() {
+            updateCustomFormatOptionsKoledar();
             const rawQuantitiesStr = (document.getElementById('proj-quantities') ? document.getElementById('proj-quantities').value.trim() : '');
             const quantities = rawQuantitiesStr.split(',').map(q => parseInt(q.trim().replace(/\./g, ''))).filter(q => !isNaN(q) && q > 0);
             const rawPodkQtyStr = (document.getElementById('podkarton-qty') ? document.getElementById('podkarton-qty').value.trim() : '');
@@ -1930,7 +2035,7 @@
             const orientLeaves = document.getElementById('item-orientation')?.value || 'auto';
             const printTech = document.getElementById('print-tech')?.value || 'S4';
             const sheetFormat = document.getElementById('sheet-format')?.value || 'auto';
-            const resolvedLeavesSheet = resolveKoledarSheetDims(sheetFormat, calWidth, calHeight, gripperLeaves, bleedLeaves, orientLeaves, printTech);
+            const resolvedLeavesSheet = resolveKoledarSheetDims(sheetFormat, calWidth, calHeight, gripperLeaves, bleedLeaves, orientLeaves, printTech, 'listi');
             const sheetW = resolvedLeavesSheet.w;
             const sheetH = resolvedLeavesSheet.h;
             const layoutLeaves = calculateBestLayout(sheetW, sheetH, calWidth, calHeight, gripperLeaves, bleedLeaves, orientLeaves);
@@ -1951,7 +2056,7 @@
             const orientCover = document.getElementById('item-orientation-cover')?.value || 'auto';
             const printTechCover = document.getElementById('print-tech-cover')?.value || printTech;
             const sheetFormatCover = document.getElementById('sheet-format-cover')?.value || 'auto';
-            const resolvedCoverSheet = resolveKoledarSheetDims(sheetFormatCover, podkartonW, podkartonH, gripperCover, bleedCover, orientCover, printTechCover);
+            const resolvedCoverSheet = resolveKoledarSheetDims(sheetFormatCover, podkartonW, podkartonH, gripperCover, bleedCover, orientCover, printTechCover, 'podkarton');
             const coverSheetW = resolvedCoverSheet.w;
             const coverSheetH = resolvedCoverSheet.h;
             const layoutCover = calculateBestLayout(coverSheetW, coverSheetH, podkartonW, podkartonH, gripperCover, bleedCover, orientCover);
