@@ -6184,9 +6184,9 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
             }
             return 'labor';
         }
-        function computeCostSplit(d) {
+        function computeCostSplit(d, totalPriceOverride) {
             let material = 0, labor = 0, coop = 0;
-            if (!d) return { material: 0, labor: 0, coop: 0, total: 0, pMat: 0, pLabor: 0, pCoop: 0 };
+            if (!d) return { material: 0, labor: 0, coop: 0, margin: 0, total: 0, pMat: 0, pLabor: 0, pCoop: 0 };
             material += (d.paper && d.paper.cost) ? d.paper.cost : 0;
             const isDigital = d.print && d.print.mType === 'digital';
             const prepTotal = (d.prep && d.prep.cost) ? d.prep.cost : 0;
@@ -6207,9 +6207,23 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
                     else labor += it.cost || 0;
                 }
             });
+            const baseTotal = material + labor + coop;
+            let marginDelta = 0;
+            if (typeof totalPriceOverride === 'number' && isFinite(totalPriceOverride)) {
+                marginDelta = totalPriceOverride - baseTotal;
+            } else if (typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
+                marginDelta = d.total - baseTotal;
+            } else if (typeof d.finalTotal === 'number' && isFinite(d.finalTotal) && d.finalTotal > 0) {
+                marginDelta = d.finalTotal - baseTotal;
+            } else if (typeof d.margin === 'number' && isFinite(d.margin)) {
+                marginDelta = d.margin;
+            } else if (d.margin && typeof d.margin.amount === 'number' && isFinite(d.margin.amount)) {
+                marginDelta = d.margin.amount;
+            }
+            labor += marginDelta;
             const total = material + labor + coop;
-            const pct = (v) => total > 0 ? (v / total) * 100 : 0;
-            return { material, labor, coop, total, pMat: pct(material), pLabor: pct(labor), pCoop: pct(coop) };
+            const pct = (v) => total !== 0 ? (v / total) * 100 : 0;
+            return { material, labor, coop, margin: marginDelta, total, pMat: pct(material), pLabor: pct(labor), pCoop: pct(coop) };
         }
         function getCostCategoryBadge(item, isPrint = false) {
             const cat = classifyCostItem(item);
@@ -6222,8 +6236,8 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
             if (cat === 'coop') return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:6px; font-weight:normal;">Tuje storitve</span>`;
             return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.18); color:#6ee7b7; margin-left:6px; font-weight:normal;">Lastno delo</span>`;
         }
-        function buildCostSplitPrintHtml(d) {
-            const split = computeCostSplit(d);
+        function buildCostSplitPrintHtml(d, totalPriceOverride) {
+            const split = computeCostSplit(d, totalPriceOverride);
             return `
                 <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;">
                     <div style="font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 10.5pt;">Razdelitev proizvodnih stroškov</div>
@@ -6238,6 +6252,7 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
                                 <div style="font-size: 8.5pt; color: #047857; text-transform: uppercase;">Lastno delo</div>
                                 <div style="font-size: 11.5pt; font-weight: bold; color: #065f46;">${formatPrice(split.labor)}</div>
                                 <div style="font-size: 8.5pt; color: #475569;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                                ${Math.abs(split.margin) >= 0.01 ? `<div style="font-size: 7.5pt; color: #64748b; margin-top: 2px;">vklj. marža: ${split.margin >= 0 ? '+' : ''}${formatPrice(split.margin)}</div>` : ''}
                             </td>
                             <td style="width: 33.3%; background: #fff7ed; border: 1px solid #fed7aa;">
                                 <div style="font-size: 8.5pt; color: #c2410c; text-transform: uppercase;">Tuje storitve</div>
@@ -6278,7 +6293,7 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
 
 
-            const split = computeCostSplit(d);
+            const split = computeCostSplit(d, r.totalPrice);
             let html = `
                 <!-- POVZETEK PO SKUPINAH -->
                 <div style="padding: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; margin-bottom: 6px;">
@@ -6293,6 +6308,7 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
                             <div style="font-size: 0.72rem; color: #6ee7b7; text-transform: uppercase;">Lastno delo</div>
                             <div style="font-size: 1.05rem; font-weight: 800; color: #34d399;">${formatPrice(split.labor)}</div>
                             <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                            ${Math.abs(split.margin) >= 0.01 ? `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;">vklj. marža: ${split.margin >= 0 ? '+' : ''}${formatPrice(split.margin)}</div>` : ''}
                         </div>
                         <div style="padding: 8px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 6px;">
                             <div style="font-size: 0.72rem; color: #fdba74; text-transform: uppercase;">Tuje storitve</div>
@@ -11939,50 +11955,6 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
                                     window.opener[${JSON.stringify(editedHTMLVar)}] = area.innerHTML;
 
-                                    if(typeof window.opener.updateCustomDocsPreview === 'function') {
-
-                                        window.opener.updateCustomDocsPreview();
-
-                                    }
-
-                                }
-
-                            };
-
-                            area.addEventListener('click', function(e) {
-
-                                if (waitingForPaste && moveData) {
-
-                                    e.preventDefault();
-
-                                    const sel = window.getSelection();
-
-                                    if (sel.rangeCount) {
-
-                                        const range = sel.getRangeAt(0);
-
-                                        range.deleteContents();
-
-                                        range.insertNode(moveData);
-
-                                        
-
-                                        waitingForPaste = false;
-
-                                        moveData = null;
-
-                                        area.classList.remove('waiting-for-paste');
-
-                                        
-
-                                        const btn = document.getElementById('btn-move-text');
-
-                                        if (btn) {
-
-                                            btn.innerText = "PREMAKNI";
-
-                                            btn.style.background = "#3b82f6";
-
                                         }
 
                                         if (typeof sync === 'function') sync();
@@ -12441,7 +12413,7 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
                         <h3 style="margin-top: 0; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 5px; font-size: 13pt;">
                             Specifikacija za naklado: <span style="color: #0284c7;">${q.toLocaleString('sl-SI')} kos</span>
                         </h3>
-                        ${buildCostSplitPrintHtml(d)}
+                        ${buildCostSplitPrintHtml(d, totalPrice)}
                         ${matHtml}
                         ${printHtml}
                         ${finishHtml}
