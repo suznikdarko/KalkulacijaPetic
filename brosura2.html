@@ -8598,6 +8598,101 @@
 
 
 
+        function classifyCostItem(item) {
+            if (!item) return 'labor';
+            if (item.category === 'material' || item.category === 'coop' || item.category === 'labor') return item.category;
+            const n = String(item.name || '').toLowerCase();
+            if (n.includes('špiral') || n.includes('spiral') || n.includes('vrvic') || n.includes('orodje') || n.includes('embalaž') || n.includes('pakiranj') || n.includes('škatl') || n.includes('palet') || n.includes('kliše')) {
+                return 'material';
+            }
+            if (n.includes('grafotehna') || n.includes('trda vezava') || n.includes('uv lak') || n.includes('tuja') || n.includes('pošta')) {
+                return 'coop';
+            }
+            return 'labor';
+        }
+        function computeCostSplit(d) {
+            let material = 0, labor = 0, coop = 0;
+            if (!d) return { material: 0, labor: 0, coop: 0, total: 0, pMat: 0, pLabor: 0, pCoop: 0 };
+            material += (d.paper && d.paper.cost) ? d.paper.cost : 0;
+
+            const addPrintSection = (p) => {
+                if (!p || !p.active) return;
+                const isDigital = p.mType === 'digital';
+                const platesCost = isDigital ? 0 : (p.platesCost || (p.isPlatesActive ? ((p.platesNum || 0) * (p.platesPrice || 0)) : 0) || 0);
+                const sectionTotal = (typeof p.cost === 'number') ? p.cost : ((p.totalPrep || 0) + (p.totalPrint || 0));
+                material += platesCost;
+                labor += (sectionTotal - platesCost);
+            };
+            if (d.leavesPrint || d.coverPrint) {
+                addPrintSection(d.leavesPrint);
+                addPrintSection(d.coverPrint);
+            } else {
+                const prepTotal = (d.prep && d.prep.cost) ? d.prep.cost : 0;
+                const platesCost = (d.prep && d.prep.platesCost) ? d.prep.platesCost : 0;
+                material += platesCost;
+                labor += (prepTotal - platesCost);
+                labor += (d.print && d.print.cost) ? d.print.cost : 0;
+            }
+
+            const items = (d.finish && Array.isArray(d.finish.items)) ? d.finish.items : [];
+            items.forEach(it => {
+                if (typeof it.materialCost === 'number' || typeof it.laborCost === 'number' || typeof it.coopCost === 'number') {
+                    material += it.materialCost || 0;
+                    labor += it.laborCost || 0;
+                    coop += it.coopCost || 0;
+                } else {
+                    const cat = classifyCostItem(it);
+                    if (cat === 'material') material += it.cost || 0;
+                    else if (cat === 'coop') coop += it.cost || 0;
+                    else labor += it.cost || 0;
+                }
+            });
+            const total = material + labor + coop;
+            const pct = (v) => total > 0 ? (v / total) * 100 : 0;
+            return { material, labor, coop, total, pMat: pct(material), pLabor: pct(labor), pCoop: pct(coop) };
+        }
+        function getCostCategoryBadge(item, isPrint = false) {
+            const cat = classifyCostItem(item);
+            if (isPrint) {
+                if (cat === 'material') return `<span style="font-size: 8pt; color: #1d4ed8; background: #eff6ff; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Material</span>`;
+                if (cat === 'coop') return `<span style="font-size: 8pt; color: #c2410c; background: #fff7ed; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Tuje storitve</span>`;
+                return `<span style="font-size: 8pt; color: #047857; background: #ecfdf5; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Lastno delo</span>`;
+            }
+            if (cat === 'material') return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.18); color:#93c5fd; margin-left:6px; font-weight:normal;">Material</span>`;
+            if (cat === 'coop') return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:6px; font-weight:normal;">Tuje storitve</span>`;
+            return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.18); color:#6ee7b7; margin-left:6px; font-weight:normal;">Lastno delo</span>`;
+        }
+        function buildCostSplitPrintHtml(d, maxWidth = '620px') {
+            const split = computeCostSplit(d);
+            return `
+                <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; max-width: ${maxWidth};">
+                    <div style="font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 10.5pt;">Razdelitev proizvodnih stroškov</div>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 10pt; text-align: center;" cellpadding="5">
+                        <tr>
+                            <td style="width: 33.3%; background: #eff6ff; border: 1px solid #bfdbfe;">
+                                <div style="font-size: 8.5pt; color: #1d4ed8; text-transform: uppercase;">Material</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #1e3a8a;">${formatPrice(split.material)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                            <td style="width: 33.3%; background: #ecfdf5; border: 1px solid #a7f3d0;">
+                                <div style="font-size: 8.5pt; color: #047857; text-transform: uppercase;">Lastno delo</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #065f46;">${formatPrice(split.labor)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                            <td style="width: 33.3%; background: #fff7ed; border: 1px solid #fed7aa;">
+                                <div style="font-size: 8.5pt; color: #c2410c; text-transform: uppercase;">Tuje storitve</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #9a3412;">${formatPrice(split.coop)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style="margin-top: 5px; font-size: 8pt; color: #64748b;">
+                        Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)
+                    </div>
+                </div>
+            `;
+        }
+
         function renderDetailedSpec(d) {
 
             try {
@@ -8648,8 +8743,31 @@
                     </div>`;
                 };
 
+                const split = computeCostSplit(d);
                 let html = `
                     <div style="max-width: 760px; display: flex; flex-direction: column; gap: 10px;">
+                    <!-- POVZETEK PO SKUPINAH -->
+                    <div style="padding: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px;">
+                        <div style="font-weight: bold; color: #e2e8f0; margin-bottom: 8px; font-size: 0.9rem;">Razdelitev proizvodnih stroškov</div>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                            <div style="padding: 8px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 6px;">
+                                <div style="font-size: 0.72rem; color: #93c5fd; text-transform: uppercase;">Material</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #60a5fa;">${formatPrice(split.material)}</div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                            </div>
+                            <div style="padding: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px;">
+                                <div style="font-size: 0.72rem; color: #6ee7b7; text-transform: uppercase;">Lastno delo</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #34d399;">${formatPrice(split.labor)}</div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                            </div>
+                            <div style="padding: 8px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 6px;">
+                                <div style="font-size: 0.72rem; color: #fdba74; text-transform: uppercase;">Tuje storitve</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #fb923c;">${formatPrice(split.coop)}</div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 6px; font-size: 0.72rem; color: #94a3b8;">Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)</div>
+                    </div>
                     <!-- MATERIAL -->
                     <div style="padding: 12px; background: rgba(59, 130, 246, 0.05); border: 1px solid rgba(59, 130, 246, 0.15); border-radius: 8px;">
                         <div style="font-weight: bold; color: #60a5fa; margin-bottom: 8px; font-size: 0.95rem;">1. Material (Liste)</div>
@@ -8709,7 +8827,7 @@
                             ${d.finish.items.map(item => `
                                 <div style="display: grid; grid-template-columns: minmax(260px, 360px) auto; justify-content: start; gap: 4px 20px; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.06); padding-bottom: 3px;">
                                     <div>
-                                        <div style="font-weight: bold; color: #e2e8f0;">${item.name}</div>
+                                        <div style="font-weight: bold; color: #e2e8f0;">${item.name}${getCostCategoryBadge(item)}</div>
                                         <div style="font-size: 0.72rem; color: #94a3b8;">${item.breakdown}</div>
                                     </div>
                                     <div style="font-weight: bold; color: #f8fafc;">${formatPrice(item.cost)}</div>
@@ -11197,181 +11315,6 @@
 
                 if (q.length > 0) {
                     var starts = [];
-                    var contains = [];
-                    for (var k = 0; k < customers.length; k++) {
-                        var c = customers[k];
-                        var cLower = c.toLowerCase();
-                        if (cLower.indexOf(q) === 0) {
-                            starts.push(c);
-                        } else if (cLower.indexOf(q) > 0) {
-                            contains.push(c);
-                        }
-                    }
-                    starts.sort(function (a, b) { return a.localeCompare(b, 'sl'); });
-                    contains.sort(function (a, b) { return a.localeCompare(b, 'sl'); });
-                    displayList = starts.concat(contains);
-                } else {
-                    displayList = customers.slice();
-                    displayList.sort(function (a, b) { return a.localeCompare(b, 'sl'); });
-                }
-
-                if (displayList.length === 0) {
-                    var cleanQ = q.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                    var msg = q.length > 0 ? ('Ni najdenih strank za "' + cleanQ + '".') : 'Arhiv strank je prazen.';
-                    listDiv.innerHTML = '<div style="padding: 10px; color: #94a3b8; font-size: 0.85rem;">' + msg + '</div>';
-                    return;
-                }
-
-                for (var j = 0; j < displayList.length; j++) {
-                    var item = document.createElement('div');
-                    item.className = 'cust-dropdown-item';
-                    item.dataset.index = j;
-                    item.dataset.custName = displayList[j];
-                    item.style.padding = "8px 12px";
-                    item.style.cursor = "pointer";
-                    item.style.borderBottom = "1px solid #334155";
-                    item.style.fontSize = "0.9rem";
-                    item.style.display = "flex";
-                    item.style.justifyContent = "space-between";
-                    item.style.alignItems = "center";
-                    item.style.transition = "background-color 0.1s ease";
-
-                    var nameSpan = document.createElement('span');
-                    nameSpan.innerText = displayList[j];
-                    nameSpan.style.flex = "1";
-                    item.appendChild(nameSpan);
-
-                    var delBtn = document.createElement('span');
-                    delBtn.innerHTML = '&#10006;'; // X icon
-                    delBtn.style.color = '#ef4444';
-                    delBtn.style.fontSize = '0.8rem';
-                    delBtn.style.padding = '2px 8px';
-                    delBtn.style.borderRadius = '4px';
-                    delBtn.style.cursor = 'pointer';
-                    delBtn.title = 'Odstrani stranko iz predpomnilnika';
-                    delBtn.onclick = (function (name) {
-                        return function (e) {
-                            e.stopPropagation();
-                            if (confirm('Ali res želite odstraniti stranko "' + name + '" iz arhiva? (Če je stranka shranjena v katerem od vaših projektov, se bo morda znova pojavila)')) {
-                                var cache = JSON.parse(localStorage.getItem('petric_customers_cache') || '[]');
-                                var idx = cache.indexOf(name);
-                                if (idx > -1) {
-                                    cache.splice(idx, 1);
-                                    localStorage.setItem('petric_customers_cache', JSON.stringify(cache));
-                                }
-                                if (typeof updateCustomerDatalist === 'function') updateCustomerDatalist();
-                                var curInput = document.getElementById('calc-customer');
-                                var curVal = curInput ? curInput.value : '';
-                                renderCustomerList(curVal);
-                            }
-                        };
-                    })(displayList[j]);
-                    delBtn.onmouseover = function () { this.style.background = '#fecaca'; };
-                    delBtn.onmouseout = function () { this.style.background = 'transparent'; };
-                    item.appendChild(delBtn);
-
-                    item.onclick = (function (name) {
-                        return function () {
-                            var curInput = document.getElementById('calc-customer');
-                            if (curInput) curInput.value = name;
-                            var dList = document.getElementById('cust-dropdown-list');
-                            if (dList) dList.style.display = 'none';
-                            if (typeof handleCustomerUpdate === 'function') handleCustomerUpdate(name);
-                        };
-                    })(displayList[j]);
-                    item.onmouseover = function () {
-                        var allItems = listDiv.querySelectorAll('.cust-dropdown-item');
-                        allItems.forEach(function (el) { el.classList.remove('active-item'); el.style.background = 'transparent'; });
-                        this.classList.add('active-item');
-                        this.style.background = "#334155";
-                    };
-                    item.onmouseout = function () {
-                        this.classList.remove('active-item');
-                        this.style.background = "transparent";
-                    };
-                    listDiv.appendChild(item);
-                }
-            } catch (e) {
-                var safeLog = (typeof logDebug === 'function') ? logDebug : console.error;
-                safeLog("Napaka renderCustomerList: " + e.message);
-            }
-        }
-
-        function updateCustomerDatalist() {
-            try {
-                var customers = getUnifiedCustomersList();
-
-                var dl = document.getElementById('customer-list');
-                if (dl) {
-                    dl.innerHTML = "";
-                    for (var j = 0; j < customers.length; j++) {
-                        var opt = document.createElement('option');
-                        opt.value = customers[j];
-                        dl.appendChild(opt);
-                    }
-                }
-                renderCustomerList();
-            } catch (e) {
-                var safeLog = (typeof logDebug === 'function') ? logDebug : console.error;
-                safeLog("Napaka updateCustomerDatalist: " + e.message);
-            }
-        }
-
-        function handleCustomerUpdate(val) {
-            try {
-                var custInput = document.getElementById('calc-customer');
-                if (!val) {
-                    if (custInput) custInput.dataset.lastCustomer = "";
-                    return;
-                }
-                var search = val.trim().toLowerCase();
-                var arhiv = getUnifiedCustomersData();
-
-                var foundMaterialCode = false;
-                var uniqueEmails = new Set();
-                var uniqueAddresses = new Set();
-                var lastEmail = "";
-                var lastAddress = "";
-
-                // 1. Zbiranje iz lokalnih arhivov
-                for (var i = 0; i < arhiv.length; i++) {
-                    var p = arhiv[i];
-                    if (p && p.customer && p.customer.trim().toLowerCase() === search) {
-                        // 1. Zbiranje e-mailov
-                        if (p.custEmail && p.custEmail.trim() !== "") {
-                            var emParts = p.custEmail.split(/[;,]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-                            for (var ei = 0; ei < emParts.length; ei++) {
-                                uniqueEmails.add(emParts[ei]);
-                                lastEmail = emParts[ei];
-                            }
-                        }
-                        // 2. Zbiranje naslovov
-                        if (p.custAddress && p.custAddress.trim() !== "") {
-                            var adr = p.custAddress.trim();
-                            uniqueAddresses.add(adr);
-                            lastAddress = adr;
-                        }
-
-                        // 3. Avtomatsko izpolnjevanje šifre
-                        if (!foundMaterialCode && p.materialCode && p.materialCode.trim().length > 1) {
-                            var target = document.getElementById('calc-material-code');
-                            if (target && (!target.value || target.value.trim() === "" || target.value.indexOf("npr.") !== -1)) {
-                                target.value = p.materialCode;
-                                foundMaterialCode = true;
-                            }
-                        }
-                    }
-                }
-
-                // 2. Zbiranje iz cache-a kontaktnih podatkov z diska in baze
-                try {
-                    var contactsCache = JSON.parse(localStorage.getItem('petric_customer_contacts_cache') || '{}');
-                    for (var cKey in contactsCache) {
-                        if (cKey === search || cKey === search.replace(/\s+/g, '') || (search.length > 4 && cKey.indexOf(search) === 0)) {
-                            var diskContact = contactsCache[cKey];
-                            if (diskContact) {
-                                if (Array.isArray(diskContact.emails)) {
-                                    for (var di = 0; di < diskContact.emails.length; di++) {
                                         var dem = diskContact.emails[di];
                                         if (dem && dem.trim()) {
                                             uniqueEmails.add(dem.trim());
@@ -14367,7 +14310,7 @@
                     finishItemsHtml = d.finish.items.map(item => `
                         <tr style="border-bottom: 1px dashed #e2e8f0;">
                             <td style="width: 380px;">
-                                <strong>${item.name}</strong><br>
+                                <strong>${item.name}</strong>${getCostCategoryBadge(item, true)}<br>
                                 <span style="font-size: 8.5pt; color: #64748b;">${item.breakdown || ''}</span>
                             </td>
                             <td style="text-align: right; font-weight: bold; vertical-align: top;">${formatPrice(item.cost)}</td>
@@ -14432,6 +14375,7 @@
                         <h3 style="margin-top: 0; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 5px; font-size: 13pt;">
                             Specifikacija za naklado: <span style="color: #0284c7;">${q.toLocaleString('sl-SI')} kos</span>
                         </h3>
+                        ${buildCostSplitPrintHtml(d)}
                         ${matHtml}
                         ${printHtml}
                         ${finishHtml}

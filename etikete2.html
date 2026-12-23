@@ -5762,6 +5762,100 @@
             }
         }
 
+        function classifyCostItem(item) {
+            if (!item) return 'labor';
+            if (item.category === 'material' || item.category === 'coop' || item.category === 'labor') return item.category;
+            const n = String(item.name || '').toLowerCase();
+            if (n.includes('špiral') || n.includes('spiral') || n.includes('vrvic') || n.includes('orodje') || n.includes('embalaž') || n.includes('pakiranj') || n.includes('škatl') || n.includes('palet') || n.includes('kliše')) {
+                return 'material';
+            }
+            if (n.includes('grafotehna') || n.includes('trda vezava') || n.includes('uv lak') || n.includes('tuja') || n.includes('pošta')) {
+                return 'coop';
+            }
+            return 'labor';
+        }
+        function computeCostSplit(d) {
+            let material = 0, labor = 0, coop = 0;
+            if (!d) return { material: 0, labor: 0, coop: 0, total: 0, pMat: 0, pLabor: 0, pCoop: 0 };
+            material += (d.paper && d.paper.cost) ? d.paper.cost : 0;
+
+            const addPrintSection = (p) => {
+                if (!p || !p.active) return;
+                const isDigital = p.mType === 'digital';
+                const platesCost = isDigital ? 0 : (p.platesCost || (p.isPlatesActive ? ((p.platesNum || 0) * (p.platesPrice || 0)) : 0) || 0);
+                const sectionTotal = (typeof p.cost === 'number') ? p.cost : ((p.prepSetup || 0) + (p.prepChanges || 0) + (p.washCost || 0) + (p.print || 0) + platesCost);
+                material += platesCost;
+                labor += (sectionTotal - platesCost);
+            };
+            if (d.leavesPrint || d.coverPrint) {
+                addPrintSection(d.leavesPrint);
+                addPrintSection(d.coverPrint);
+            } else {
+                const prepTotal = (d.prep && d.prep.cost) ? d.prep.cost : 0;
+                const platesCost = (d.prep && d.prep.platesCost) ? d.prep.platesCost : 0;
+                material += platesCost;
+                labor += (prepTotal - platesCost);
+                labor += (d.print && d.print.cost) ? d.print.cost : 0;
+            }
+
+            const items = (d.finish && Array.isArray(d.finish.items)) ? d.finish.items : [];
+            items.forEach(it => {
+                if (typeof it.materialCost === 'number' || typeof it.laborCost === 'number' || typeof it.coopCost === 'number') {
+                    material += it.materialCost || 0;
+                    labor += it.laborCost || 0;
+                    coop += it.coopCost || 0;
+                } else {
+                    const cat = classifyCostItem(it);
+                    if (cat === 'material') material += it.cost || 0;
+                    else if (cat === 'coop') coop += it.cost || 0;
+                    else labor += it.cost || 0;
+                }
+            });
+            const total = material + labor + coop;
+            const pct = (v) => total > 0 ? (v / total) * 100 : 0;
+            return { material, labor, coop, total, pMat: pct(material), pLabor: pct(labor), pCoop: pct(coop) };
+        }
+        function getCostCategoryBadge(item, isPrint = false) {
+            const cat = classifyCostItem(item);
+            if (isPrint) {
+                if (cat === 'material') return `<span style="font-size: 8pt; color: #1d4ed8; background: #eff6ff; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Material</span>`;
+                if (cat === 'coop') return `<span style="font-size: 8pt; color: #c2410c; background: #fff7ed; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Tuje storitve</span>`;
+                return `<span style="font-size: 8pt; color: #047857; background: #ecfdf5; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Lastno delo</span>`;
+            }
+            if (cat === 'material') return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.18); color:#93c5fd; margin-left:6px; font-weight:normal;">Material</span>`;
+            if (cat === 'coop') return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:6px; font-weight:normal;">Tuje storitve</span>`;
+            return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.18); color:#6ee7b7; margin-left:6px; font-weight:normal;">Lastno delo</span>`;
+        }
+        function buildCostSplitPrintHtml(d) {
+            const split = computeCostSplit(d);
+            return `
+                <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;">
+                    <div style="font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 10.5pt;">Razdelitev proizvodnih stroškov</div>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 10pt; text-align: center;" cellpadding="5">
+                        <tr>
+                            <td style="width: 33.3%; background: #eff6ff; border: 1px solid #bfdbfe;">
+                                <div style="font-size: 8.5pt; color: #1d4ed8; text-transform: uppercase;">Material</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #1e3a8a;">${formatPrice(split.material)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                            <td style="width: 33.3%; background: #ecfdf5; border: 1px solid #a7f3d0;">
+                                <div style="font-size: 8.5pt; color: #047857; text-transform: uppercase;">Lastno delo</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #065f46;">${formatPrice(split.labor)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                            <td style="width: 33.3%; background: #fff7ed; border: 1px solid #fed7aa;">
+                                <div style="font-size: 8.5pt; color: #c2410c; text-transform: uppercase;">Tuje storitve</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #9a3412;">${formatPrice(split.coop)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style="margin-top: 5px; font-size: 8pt; color: #64748b;">
+                        Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)
+                    </div>
+                </div>
+            `;
+        }
         function renderDetailedSpec(d) {
             try {
                 const container = document.getElementById('detailed-spec-container');
@@ -5805,7 +5899,30 @@
                     </div>`;
                 };
 
+                const split = computeCostSplit(d);
                 let html = `
+                    <!-- POVZETEK PO SKUPINAH -->
+                    <div style="padding: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; margin-bottom: 10px;">
+                        <div style="font-weight: bold; color: #e2e8f0; margin-bottom: 8px; font-size: 0.9rem;">Razdelitev proizvodnih stroškov</div>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                            <div style="padding: 8px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 6px;">
+                                <div style="font-size: 0.72rem; color: #93c5fd; text-transform: uppercase;">Material</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #60a5fa;">${formatPrice(split.material)}</div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                            </div>
+                            <div style="padding: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px;">
+                                <div style="font-size: 0.72rem; color: #6ee7b7; text-transform: uppercase;">Lastno delo</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #34d399;">${formatPrice(split.labor)}</div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                            </div>
+                            <div style="padding: 8px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 6px;">
+                                <div style="font-size: 0.72rem; color: #fdba74; text-transform: uppercase;">Tuje storitve</div>
+                                <div style="font-size: 1.05rem; font-weight: 800; color: #fb923c;">${formatPrice(split.coop)}</div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 6px; font-size: 0.72rem; color: #94a3b8;">Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)</div>
+                    </div>
                     <!-- MATERIAL -->
                     <div style="padding: 10px; background: rgba(59, 130, 246, 0.05); border-radius: 8px;">
                         <div style="font-weight: bold; color: #60a5fa; margin-bottom: 5px;">1. Material (Samolepilni papir / Etiketa)</div>
@@ -5859,7 +5976,7 @@
                             ${d.finish.items.map(item => `
                                 <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.05); padding-bottom: 2px;">
                                     <div>
-                                        <div style="font-weight: bold;">${item.name}</div>
+                                        <div style="font-weight: bold;">${item.name}${getCostCategoryBadge(item)}</div>
                                         <div style="font-size: 0.7rem; color: #94a3b8;">${item.breakdown}</div>
                                     </div>
                                     <div style="font-weight: bold; color: #f8fafc;">${formatPrice(item.cost)}</div>
@@ -10143,7 +10260,7 @@
                     finishItemsHtml = d.finish.items.map(item => `
                         <tr style="border-bottom: 1px dashed #e2e8f0;">
                             <td>
-                                <strong>${item.name}</strong><br>
+                                <strong>${item.name}</strong>${getCostCategoryBadge(item, true)}<br>
                                 <span style="font-size: 8.5pt; color: #64748b;">${item.breakdown || ''}</span>
                             </td>
                             <td style="text-align: right; font-weight: bold; vertical-align: top;">${formatPrice(item.cost)}</td>
@@ -10208,6 +10325,7 @@
                         <h3 style="margin-top: 0; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 5px; font-size: 13pt;">
                             Specifikacija za naklado: <span style="color: #0284c7;">${q.toLocaleString('sl-SI')} kos</span>
                         </h3>
+                        ${buildCostSplitPrintHtml(d)}
                         ${matHtml}
                         ${printHtml}
                         ${finishHtml}

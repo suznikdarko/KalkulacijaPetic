@@ -5974,6 +5974,86 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
 
 
+        function classifyCostItem(item) {
+            if (!item) return 'labor';
+            if (item.category === 'material' || item.category === 'coop' || item.category === 'labor') return item.category;
+            const n = String(item.name || '').toLowerCase();
+            if (n.includes('špiral') || n.includes('spiral') || n.includes('vrvic') || n.includes('orodje') || n.includes('embalaž') || n.includes('pakiranj') || n.includes('škatl') || n.includes('palet') || n.includes('kliše')) {
+                return 'material';
+            }
+            if (n.includes('grafotehna') || n.includes('trda vezava') || n.includes('uv lak') || n.includes('tuja') || n.includes('pošta')) {
+                return 'coop';
+            }
+            return 'labor';
+        }
+        function computeCostSplit(d) {
+            let material = 0, labor = 0, coop = 0;
+            if (!d) return { material: 0, labor: 0, coop: 0, total: 0, pMat: 0, pLabor: 0, pCoop: 0 };
+            material += (d.paper && d.paper.cost) ? d.paper.cost : 0;
+            const isDigital = d.print && d.print.mType === 'digital';
+            const prepTotal = (d.prep && d.prep.cost) ? d.prep.cost : 0;
+            const platesCost = isDigital ? 0 : ((d.prep && d.prep.platesCost) ? d.prep.platesCost : 0);
+            material += platesCost;
+            labor += (prepTotal - platesCost);
+            labor += (d.print && d.print.cost) ? d.print.cost : 0;
+            const items = (d.finish && Array.isArray(d.finish.items)) ? d.finish.items : [];
+            items.forEach(it => {
+                if (typeof it.materialCost === 'number' || typeof it.laborCost === 'number' || typeof it.coopCost === 'number') {
+                    material += it.materialCost || 0;
+                    labor += it.laborCost || 0;
+                    coop += it.coopCost || 0;
+                } else {
+                    const cat = classifyCostItem(it);
+                    if (cat === 'material') material += it.cost || 0;
+                    else if (cat === 'coop') coop += it.cost || 0;
+                    else labor += it.cost || 0;
+                }
+            });
+            const total = material + labor + coop;
+            const pct = (v) => total > 0 ? (v / total) * 100 : 0;
+            return { material, labor, coop, total, pMat: pct(material), pLabor: pct(labor), pCoop: pct(coop) };
+        }
+        function getCostCategoryBadge(item, isPrint = false) {
+            const cat = classifyCostItem(item);
+            if (isPrint) {
+                if (cat === 'material') return `<span style="font-size: 8pt; color: #1d4ed8; background: #eff6ff; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Material</span>`;
+                if (cat === 'coop') return `<span style="font-size: 8pt; color: #c2410c; background: #fff7ed; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Tuje storitve</span>`;
+                return `<span style="font-size: 8pt; color: #047857; background: #ecfdf5; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">Lastno delo</span>`;
+            }
+            if (cat === 'material') return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.18); color:#93c5fd; margin-left:6px; font-weight:normal;">Material</span>`;
+            if (cat === 'coop') return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:6px; font-weight:normal;">Tuje storitve</span>`;
+            return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.18); color:#6ee7b7; margin-left:6px; font-weight:normal;">Lastno delo</span>`;
+        }
+        function buildCostSplitPrintHtml(d) {
+            const split = computeCostSplit(d);
+            return `
+                <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;">
+                    <div style="font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 10.5pt;">Razdelitev proizvodnih stroškov</div>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 10pt; text-align: center;" cellpadding="5">
+                        <tr>
+                            <td style="width: 33.3%; background: #eff6ff; border: 1px solid #bfdbfe;">
+                                <div style="font-size: 8.5pt; color: #1d4ed8; text-transform: uppercase;">Material</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #1e3a8a;">${formatPrice(split.material)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                            <td style="width: 33.3%; background: #ecfdf5; border: 1px solid #a7f3d0;">
+                                <div style="font-size: 8.5pt; color: #047857; text-transform: uppercase;">Lastno delo</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #065f46;">${formatPrice(split.labor)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                            <td style="width: 33.3%; background: #fff7ed; border: 1px solid #fed7aa;">
+                                <div style="font-size: 8.5pt; color: #c2410c; text-transform: uppercase;">Tuje storitve</div>
+                                <div style="font-size: 11.5pt; font-weight: bold; color: #9a3412;">${formatPrice(split.coop)}</div>
+                                <div style="font-size: 8.5pt; color: #475569;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style="margin-top: 5px; font-size: 8pt; color: #64748b;">
+                        Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)
+                    </div>
+                </div>
+            `;
+        }
         function renderDetailedSpec(r) {
 
             const container = document.getElementById('detailed-spec-container');
@@ -6000,7 +6080,30 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
 
 
+            const split = computeCostSplit(d);
             let html = `
+                <!-- POVZETEK PO SKUPINAH -->
+                <div style="padding: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; margin-bottom: 6px;">
+                    <div style="font-weight: bold; color: #e2e8f0; margin-bottom: 8px; font-size: 0.9rem;">Razdelitev proizvodnih stroškov</div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                        <div style="padding: 8px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #93c5fd; text-transform: uppercase;">Material</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #60a5fa;">${formatPrice(split.material)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                        <div style="padding: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #6ee7b7; text-transform: uppercase;">Lastno delo</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #34d399;">${formatPrice(split.labor)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                        <div style="padding: 8px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #fdba74; text-transform: uppercase;">Tuje storitve</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #fb923c;">${formatPrice(split.coop)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 6px; font-size: 0.72rem; color: #94a3b8;">Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)</div>
+                </div>
 
                 <!-- PAPER -->
 
@@ -6084,7 +6187,7 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
                             <div style="display: grid; grid-template-columns: 1fr auto; gap: 5px;">
 
-                                <span style="font-weight: 600;">${it.name}</span>
+                                <span style="font-weight: 600;">${it.name}${getCostCategoryBadge(it)}</span>
 
                                 <span style="font-weight: 700; color: #34d399;">${formatPrice(it.cost)}</span>
 
@@ -11636,197 +11739,6 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
 
                                 if (window.opener && !window.opener.closed) {
 
-                                    window.opener[${JSON.stringify(editedHTMLVar)}] = area.innerHTML;
-
-                                    if(typeof window.opener.updateCustomDocsPreview === 'function') {
-
-                                        window.opener.updateCustomDocsPreview();
-
-                                    }
-
-                                }
-
-                            };
-
-                            area.addEventListener('click', function(e) {
-
-                                if (waitingForPaste && moveData) {
-
-                                    e.preventDefault();
-
-                                    const sel = window.getSelection();
-
-                                    if (sel.rangeCount) {
-
-                                        const range = sel.getRangeAt(0);
-
-                                        range.deleteContents();
-
-                                        range.insertNode(moveData);
-
-                                        
-
-                                        waitingForPaste = false;
-
-                                        moveData = null;
-
-                                        area.classList.remove('waiting-for-paste');
-
-                                        
-
-                                        const btn = document.getElementById('btn-move-text');
-
-                                        if (btn) {
-
-                                            btn.innerText = "PREMAKNI";
-
-                                            btn.style.background = "#3b82f6";
-
-                                        }
-
-                                        if (typeof sync === 'function') sync();
-
-                                    }
-
-                                }
-
-                            });
-
-                            
-
-                            area.addEventListener('input', sync);
-
-                            area.addEventListener('blur', sync);
-
-                            window.addEventListener('beforeunload', sync);
-
-                        }
-
-
-
-                        document.addEventListener('keydown', function(e) {
-
-                            if (e.key === 'Enter') {
-
-                                let selection = window.getSelection();
-
-                                if (!selection.rangeCount) return;
-
-                                let container = selection.getRangeAt(0).commonAncestorContainer;
-
-                                while (container && container !== document.body) {
-
-                                    if (container.nodeType === 1 && container.getAttribute('contenteditable') === 'true') {
-
-                                        break;
-
-                                    }
-
-                                    container = container.parentNode;
-
-                                }
-
-                                if (container && container !== document.body) {
-
-                                    e.preventDefault();
-
-                                    document.execCommand('insertLineBreak', false, null);
-
-                                }
-
-                            }
-
-                        });
-
-
-
-                        
-                        function saveQuoteToDisk() {
-                            try {
-                                var area = document.querySelector('.editable-area');
-                                var content = area ? area.innerHTML : document.body.innerHTML;
-                                var fileName = 'ponudba.doc';
-                                try {
-                                    if (window.opener && typeof window.opener.buildStandardFileName === 'function') {
-                                        fileName = window.opener.buildStandardFileName('.doc');
-                                    } else if (typeof buildStandardFileName === 'function') {
-                                        fileName = buildStandardFileName('.doc');
-                                    } else {
-                                        fileName = (document.title || 'ponudba').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.doc';
-                                    }
-                                } catch (nameErr) {
-                                    fileName = (document.title || 'ponudba').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.doc';
-                                }
-                                if (!fileName.endsWith('.doc')) fileName += '.doc';
-
-                                try {
-                                    if (window.opener && !window.opener.closed && typeof window.opener.downloadWordDoc === 'function') {
-                                        window.opener.downloadWordDoc(fileName, content);
-                                        return;
-                                    }
-                                } catch (opErr) {
-                                    console.warn('Opener downloadWordDoc call failed:', opErr);
-                                }
-
-                                if (typeof downloadWordDoc === 'function') {
-                                    downloadWordDoc(fileName, content);
-                                }
-                            } catch (e) {
-                                alert("Napaka pri shranjevanju: " + e.message);
-                            }
-                        }
-
-                        async function downloadWordDoc(filename, htmlContent) {
-                            try {
-                                let name = filename || 'dokument.doc';
-                                if (!name.endsWith('.doc')) name += '.doc';
-                                let fullHtml = "<!DOCTYPE html><html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>" + name + "</title><style>body { font-family: Arial, sans-serif; margin: 0; padding: 10px; } table { width: 100%; border-collapse: collapse; } td, th { padding: 4px; }</style></head><body>" + htmlContent + "</body></html>";
-                                
-                                try {
-                                    const srvRes = await fetch('http://127.0.0.1:8095', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ filename: name, content: fullHtml, type: 'word' })
-                                    });
-                                    if (srvRes.ok) {
-                                        const srvData = await srvRes.json();
-                                        if (srvData && srvData.status === 'success') {
-                                            const currYr = new Date().getFullYear();
-                                            alert("✓ Shranjeno v Word na server Srečko (PONUDBE " + currYr + "):\nDatoteka: " + name);
-                                            return;
-                                        }
-                                    }
-                                } catch (srvErr) {
-                                    console.log('Server save word failed from popup:', srvErr);
-                                }
-
-                                let base64 = btoa(unescape(encodeURIComponent('\ufeff' + fullHtml)));
-                                let dataUri = 'data:application/msword;base64,' + base64;
-                                let a = document.createElement('a');
-                                a.href = dataUri;
-                                a.download = name;
-                                document.body.appendChild(a);
-                                a.click();
-                                setTimeout(() => { if (a.parentNode) a.parentNode.removeChild(a); }, 300);
-                            } catch (e) {
-                                alert("Napaka pri prenosu Word datoteke: " + e.message);
-                            }
-                        }
-
-                    <` + `/script>
-                    ` : ''}
-
-                </body></html>`;
-
-        }
-
-
-
-        function checkForeignBasketBeforeQuote() {
-            if (typeof quoteBasket !== 'undefined' && Array.isArray(quoteBasket) && quoteBasket.length > 0 &&
-                (typeof g_activeBasketItemId === 'undefined' || g_activeBasketItemId === null) &&
-                !quoteBasket.some(it => (it.calcType || '').toLowerCase().includes('tenovis') || (it.type || '').toLowerCase().includes('tenovis'))) {
-                const names = quoteBasket.map(it => it.name || it.type || 'postavka').slice(0, 4).join(', ');
                 const clearOld = confirm(
                     `V košarici so še stare postavke iz drugega kalkulatorja (${names}).\n\n` +
                     `Klikni "V redu", da izprazniš košarico in odpreš ponudbo za TRENUTNO kalkulacijo TENOVIS.\n` +
@@ -12075,7 +11987,7 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
                     finishItemsHtml = d.finish.items.map(item => `
                         <tr style="border-bottom: 1px dashed #e2e8f0;">
                             <td>
-                                <strong>${item.name}</strong><br>
+                                <strong>${item.name}</strong>${getCostCategoryBadge(item, true)}<br>
                                 <span style="font-size: 8.5pt; color: #64748b;">${item.breakdown || ''}</span>
                             </td>
                             <td style="text-align: right; font-weight: bold; vertical-align: top;">${formatPrice(item.cost)}</td>
@@ -12140,6 +12052,7 @@ PIŠI ČIM BOLJ TOČNO KOLIČINO VIŠKA!!!`;
                         <h3 style="margin-top: 0; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 5px; font-size: 13pt;">
                             Specifikacija za naklado: <span style="color: #0284c7;">${q.toLocaleString('sl-SI')} kos</span>
                         </h3>
+                        ${buildCostSplitPrintHtml(d)}
                         ${matHtml}
                         ${printHtml}
                         ${finishHtml}

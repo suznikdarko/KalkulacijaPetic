@@ -4766,17 +4766,101 @@
             renderDetailedSpec(r);
             if (typeof scheduleBasketAutoSync === 'function') scheduleBasketAutoSync();
         }
+        function computeCostSplit(d) {
+            let material = 0;
+            let labor = 0;
+            let coop = 0;
+            if (!d) return { material: 0, labor: 0, coop: 0, total: 0, pMat: 0, pLabor: 0, pCoop: 0 };
+
+            // 1. Papir (vključuje tudi 2. papir pri kaširanju)
+            material += (d.paper && d.paper.cost) ? d.paper.cost : 0;
+
+            // 2. Priprava: plošče -> material, ostala priprava -> lastno delo
+            const isNoPrep = d.print && (d.print.mType === 'digital-plakat' || d.print.mType === 'digital-rollup');
+            const prepTotal = (d.prep && d.prep.cost) ? d.prep.cost : 0;
+            const platesCost = isNoPrep ? 0 : ((d.prep && d.prep.platesCost) ? d.prep.platesCost : 0);
+            material += platesCost;
+            labor += (prepTotal - platesCost);
+
+            // 3. Tisk -> lastno delo
+            labor += (d.print && d.print.cost) ? d.print.cost : 0;
+
+            // 4. Dodelava in usluge
+            const items = (d.finish && Array.isArray(d.finish.items)) ? d.finish.items : [];
+            items.forEach(it => {
+                if (typeof it.materialCost === 'number' || typeof it.laborCost === 'number' || typeof it.coopCost === 'number') {
+                    material += it.materialCost || 0;
+                    labor += it.laborCost || 0;
+                    coop += it.coopCost || 0;
+                } else if (it.category === 'material') {
+                    material += it.cost || 0;
+                } else if (it.category === 'coop') {
+                    coop += it.cost || 0;
+                } else {
+                    labor += it.cost || 0;
+                }
+            });
+
+            const total = material + labor + coop;
+            const pct = (v) => total > 0 ? (v / total) * 100 : 0;
+            return {
+                material,
+                labor,
+                coop,
+                total,
+                pMat: pct(material),
+                pLabor: pct(labor),
+                pCoop: pct(coop)
+            };
+        }
+        function getCostCategoryBadge(item) {
+            if (typeof item.materialCost === 'number' && typeof item.coopCost === 'number' && item.materialCost > 0 && item.coopCost > 0) {
+                return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.18); color:#93c5fd; margin-left:6px; font-weight:normal;">Material ${formatPrice(item.materialCost)}</span><span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:4px; font-weight:normal;">Tuje ${formatPrice(item.coopCost)}</span>`;
+            }
+            if (item.category === 'material') {
+                return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.18); color:#93c5fd; margin-left:6px; font-weight:normal;">Material</span>`;
+            }
+            if (item.category === 'coop') {
+                return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:6px; font-weight:normal;">Tuje storitve</span>`;
+            }
+            return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.18); color:#6ee7b7; margin-left:6px; font-weight:normal;">Lastno delo</span>`;
+        }
         function renderDetailedSpec(r) {
             const container = document.getElementById('detailed-spec-container');
             const content = document.getElementById('detailed-spec-content');
             if (!container || !content || !r.details) return;
             container.style.display = 'block';
             const d = r.details;
+            const split = computeCostSplit(d);
             const safeFixed = (val, dec = 1) => {
                 const n = parseFloat(val);
                 return isNaN(n) ? "0" : n.toFixed(dec);
             };
             let html = `
+                <!-- POVZETEK PO SKUPINAH (MATERIAL / LASTNO DELO / TUJE STORITVE) -->
+                <div style="padding: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; margin-bottom: 6px;">
+                    <div style="font-weight: bold; color: #e2e8f0; margin-bottom: 8px; font-size: 0.9rem;">Razdelitev proizvodnih stroškov</div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                        <div style="padding: 8px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.03em;">Material</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #60a5fa;">${formatPrice(split.material)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                        <div style="padding: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.03em;">Lastno delo</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #34d399;">${formatPrice(split.labor)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                        <div style="padding: 8px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #fdba74; text-transform: uppercase; letter-spacing: 0.03em;">Tuje storitve</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #fb923c;">${formatPrice(split.coop)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 6px; font-size: 0.72rem; color: #94a3b8;">
+                        Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)
+                    </div>
+                </div>
                 <!-- PAPER -->
                 <div style="padding: 10px; background: rgba(59, 130, 246, 0.05); border-radius: 8px;">
                     <div style="font-weight: bold; color: #60a5fa; margin-bottom: 5px;">1. Material (Papir)</div>
@@ -4835,7 +4919,7 @@
                     <div style="display: flex; flex-direction: column; gap: 8px; color: #cbd5e1;">
                         ${d.finish.items.length > 0 ? d.finish.items.map(it => `
                             <div style="display: grid; grid-template-columns: 1fr auto; gap: 5px;">
-                                <span style="font-weight: 600;">${it.name}</span>
+                                <span style="font-weight: 600;">${it.name}${getCostCategoryBadge(it)}</span>
                                 <span style="font-weight: 700; color: #34d399;">${formatPrice(it.cost)}</span>
                                 <div style="grid-column: 1 / -1; font-size: 0.75rem; color: #94a3b8; margin-top: -2px;">${it.breakdown}</div>
                             </div>
@@ -5971,6 +6055,7 @@
                 details.finish.items.push({
                     name: 'Kaširanje / Lepljenje 2 pol',
                     cost: totalKasiranjeCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(kasiranjePrep)} + Lepljenje (${kasiranjeUnit === 'kos' ? formatQty(effectiveQty) + ' kos' : formatQty(sheetsNeeded) + ' pol'} x ${formatPrice(kasiranjePrice)}): ${formatPrice(kasiranjeWorkCost)}`
                 });
             }
@@ -6006,6 +6091,7 @@
                 details.finish.items.push({
                     name: cilPhaseName,
                     cost: cCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(cPrep)} | Delo: ${hourText} (${formatPrice(cWork)})`
                 });
             }
@@ -6026,6 +6112,7 @@
                 details.finish.items.push({
                     name: 'Ril - rilmašina',
                     cost: rCost,
+                    category: 'labor',
                     breakdown: `Delo: ${hourText} (${formatPrice(rCost)})`
                 });
             }
@@ -6039,6 +6126,7 @@
                 details.finish.items.push({
                     name: `Zgibanje (${zFolds}x)`,
                     cost: zCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(zPrep)} | Delo: ${workHours.toFixed(2)}h (${formatPrice(zWork)})`
                 });
             }
@@ -6057,6 +6145,7 @@
                 details.finish.items.push({
                     name: 'Razrez',
                     cost: cost,
+                    category: 'labor',
                     breakdown: `Norma: ${spd} pol/h | Čas: ${hrs.toFixed(2)} h (${formatPrice(cost)})`
                 });
             }
@@ -6068,6 +6157,7 @@
                 details.finish.items.push({
                     name: 'Lepljenje Petrata',
                     cost: lCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(lPrep)} | Delo: ${qty} kos (${formatPrice(lWork)})`
                 });
             }
@@ -6077,6 +6167,7 @@
                 details.finish.items.push({
                     name: 'Špiraljenje / Vrvice',
                     cost: sCost,
+                    category: 'material',
                     breakdown: `${formatQty(qty)} kos * ${formatPrice(sPrice)}/kos`
                 });
             }
@@ -6095,6 +6186,7 @@
                 details.finish.items.push({
                     name: `Ročno delo${qtyNote} (Norma: ${spd} kos/h)`,
                     cost: eMan,
+                    category: 'labor',
                     breakdown: `Čas: ${hrs.toFixed(2)} h po ${formatPrice(rte)}/h = ${formatPrice(eMan)}`
                 });
             }
@@ -6116,6 +6208,7 @@
                 details.finish.items.push({
                     name: title,
                     cost: dCost,
+                    category: 'labor',
                     breakdown: breakdownParts.length > 0 ? breakdownParts.join(' + ') : formatPrice(dCost)
                 });
             }
@@ -6124,6 +6217,7 @@
                 details.finish.items.push({
                     name: 'Orodje (izsek)',
                     cost: tCost,
+                    category: 'material',
                     breakdown: `Strošek izdelave orodja`
                 });
             }
@@ -6142,6 +6236,9 @@
                 details.finish.items.push({
                     name: 'Grafotehna',
                     cost: zCost,
+                    category: 'coop',
+                    materialCost: zKlise,
+                    coopCost: zCost - zKlise,
                     breakdown: zBreakdownParts.join(' + ')
                 });
             }
@@ -6153,6 +6250,7 @@
                 details.finish.items.push({
                     name: 'Trda vezava (tuja)',
                     cost: tvCost,
+                    category: 'coop',
                     breakdown: `Priprava: ${formatPrice(tvPrep)} | Delo: ${formatPrice(tvWork)}`
                 });
             }
@@ -6190,6 +6288,7 @@
                 details.finish.items.push({
                     name: 'UV lak (tuja) ' + uvSides,
                     cost: uCost,
+                    category: 'coop',
                     breakdown: breakdownText
                 });
             }
@@ -6227,6 +6326,7 @@
                 details.finish.items.push({
                     name: 'UV lak 2 (tuja) ' + uvSides,
                     cost: uCost,
+                    category: 'coop',
                     breakdown: breakdownText
                 });
             }
@@ -6278,6 +6378,7 @@
                 details.finish.items.push({
                     name: 'Personalizacija' + nameSuffix + sidesText,
                     cost: pCost + extraCost,
+                    category: 'labor',
                     breakdown: breakdownText
                 });
             }
@@ -6291,6 +6392,7 @@
                 details.finish.items.push({
                     name: 'Razrez materiala (pred tiskom)',
                     cost: preCost,
+                    category: 'labor',
                     breakdown: `Osnovne pole: ${totalSourceSheetsNeeded} | Priprava: ${formatPrice(prePrep)}`
                 });
             }
@@ -6302,6 +6404,7 @@
                 details.finish.items.push({
                     name: 'Pakiranje (embalaža)',
                     cost: pkgRes.packagingTotalCost || 0,
+                    category: 'material',
                     breakdown: pkgDesc
                 });
             }
@@ -6314,6 +6417,7 @@
                 details.finish.items.push({
                     name: `Plastifikacija (${lSidesText})`,
                     cost: lCost,
+                    category: 'labor',
                     breakdown: `Delo: ${sheetsNeeded} pol (${formatPrice(lWork)})`
                 });
             }
@@ -6324,6 +6428,7 @@
                 details.finish.items.push({
                     name: 'Dostava (Pošta)',
                     cost: totalD,
+                    category: 'coop',
                     breakdown: pCount > 0 ? `${pCount}x pošta (${formatPrice(pPricePer)}/dost)` : '0.00  '
                 });
             }
@@ -6332,6 +6437,7 @@
                 details.finish.items.push({
                     name: 'Dostava (Fiksno)',
                     cost: fPrice,
+                    category: 'labor',
                     breakdown: `Fiksna cena dostave`
                 });
             }
@@ -11904,6 +12010,35 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 let finishCost = d.finish ? d.finish.cost : (calcRes.finishCost || 0);
                 let totalPrice = calcRes.totalPrice || calcRes.total || 0;
                 let perItem = calcRes.perItem || (totalPrice / q);
+                let split = computeCostSplit(d);
+
+                let splitSummaryHtml = `
+                    <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;">
+                        <div style="font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 10.5pt;">Razdelitev proizvodnih stroškov</div>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 10pt; text-align: center;" cellpadding="5">
+                            <tr>
+                                <td style="width: 33.3%; background: #eff6ff; border: 1px solid #bfdbfe;">
+                                    <div style="font-size: 8.5pt; color: #1d4ed8; text-transform: uppercase;">Material</div>
+                                    <div style="font-size: 11.5pt; font-weight: bold; color: #1e3a8a;">${formatPrice(split.material)}</div>
+                                    <div style="font-size: 8.5pt; color: #475569;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                                </td>
+                                <td style="width: 33.3%; background: #ecfdf5; border: 1px solid #a7f3d0;">
+                                    <div style="font-size: 8.5pt; color: #047857; text-transform: uppercase;">Lastno delo</div>
+                                    <div style="font-size: 11.5pt; font-weight: bold; color: #065f46;">${formatPrice(split.labor)}</div>
+                                    <div style="font-size: 8.5pt; color: #475569;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                                </td>
+                                <td style="width: 33.3%; background: #fff7ed; border: 1px solid #fed7aa;">
+                                    <div style="font-size: 8.5pt; color: #c2410c; text-transform: uppercase;">Tuje storitve</div>
+                                    <div style="font-size: 11.5pt; font-weight: bold; color: #9a3412;">${formatPrice(split.coop)}</div>
+                                    <div style="font-size: 8.5pt; color: #475569;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                                </td>
+                            </tr>
+                        </table>
+                        <div style="margin-top: 5px; font-size: 8pt; color: #64748b;">
+                            Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete)
+                        </div>
+                    </div>
+                `;
 
                 let matHtml = `
                     <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
@@ -11965,15 +12100,34 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
 
                 let finishItemsHtml = '';
                 if (d.finish && d.finish.items && Array.isArray(d.finish.items)) {
-                    finishItemsHtml = d.finish.items.map(item => `
+                    finishItemsHtml = d.finish.items.map(item => {
+                        let catLabel = 'Lastno delo';
+                        let catColor = '#047857';
+                        let catBg = '#ecfdf5';
+                        if (typeof item.materialCost === 'number' && typeof item.coopCost === 'number' && item.materialCost > 0 && item.coopCost > 0) {
+                            catLabel = `Material ${formatPrice(item.materialCost)} / Tuje ${formatPrice(item.coopCost)}`;
+                            catColor = '#c2410c';
+                            catBg = '#fff7ed';
+                        } else if (item.category === 'material') {
+                            catLabel = 'Material';
+                            catColor = '#1d4ed8';
+                            catBg = '#eff6ff';
+                        } else if (item.category === 'coop') {
+                            catLabel = 'Tuje storitve';
+                            catColor = '#c2410c';
+                            catBg = '#fff7ed';
+                        }
+                        return `
                         <tr style="border-bottom: 1px dashed #e2e8f0;">
                             <td>
-                                <strong>${item.name}</strong><br>
+                                <strong>${item.name}</strong>
+                                <span style="font-size: 8pt; color: ${catColor}; background: ${catBg}; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">${catLabel}</span><br>
                                 <span style="font-size: 8.5pt; color: #64748b;">${item.breakdown || ''}</span>
                             </td>
                             <td style="text-align: right; font-weight: bold; vertical-align: top;">${formatPrice(item.cost)}</td>
                         </tr>
-                    `).join('');
+                    `;
+                    }).join('');
                 }
 
                 let finishHtml = `
@@ -12033,6 +12187,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                         <h3 style="margin-top: 0; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 5px; font-size: 13pt;">
                             Specifikacija za naklado: <span style="color: #0284c7;">${q.toLocaleString('sl-SI')} kos</span>
                         </h3>
+                        ${splitSummaryHtml}
                         ${matHtml}
                         ${printHtml}
                         ${finishHtml}
