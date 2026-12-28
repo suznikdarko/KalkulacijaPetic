@@ -7359,7 +7359,7 @@
                 // Posodobitev pol za razrez (z upoštevanim dodatkom iz kalkulatorja + ročnim dodatkom za DN)
                 const _srcYieldL = Math.max(1, parseFloat(document.getElementById('calc-source-yield')?.value) || 1);
                 const _allowL = parseFloat(document.getElementById('calc-given-sheets-leaves')?.value) || 0;
-                const _extraL = (wasteL || 0) + _allowL;
+                const _extraL = (_allowL > 0) ? _allowL : (wasteL || 0);
                 const _cutL = (sheetsNeededLeaves > 0) ? Math.ceil((sheetsNeededLeaves + _extraL) / _srcYieldL) : 0;
                 if (document.getElementById('quick-cut-sheets-leaves')) {
                     setT('quick-cut-sheets-leaves', _cutL > 0 ? (_cutL.toLocaleString('de-DE') + ' pol') : '0');
@@ -7370,7 +7370,7 @@
 
                 const _srcYieldC = Math.max(1, parseFloat(document.getElementById('calc-source-cover-yield')?.value) || 1);
                 const _allowC = parseFloat(document.getElementById('calc-given-sheets-cover')?.value) || 0;
-                const _extraC = (wasteC || 0) + _allowC;
+                const _extraC = (_allowC > 0) ? _allowC : (wasteC || 0);
                 const _cutC = (sheetsNeededCover > 0) ? Math.ceil((sheetsNeededCover + _extraC) / _srcYieldC) : 0;
                 if (document.getElementById('quick-cut-sheets-cover')) {
                     setT('quick-cut-sheets-cover', _cutC > 0 ? (_cutC.toLocaleString('de-DE') + ' pol') : '0');
@@ -14417,7 +14417,7 @@
                         @media print {
                             .no-print { display: none !important; }
                             html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; }
-                            .editable-area { width: 100% !important; max-width: 210mm !important; box-sizing: border-box !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+                            .editable-area { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; padding: 0 !important; margin: 0 !important; height: auto !important; overflow: visible !important; }
                         }
                         .editable-area { max-width: 210mm; width: 100%; margin: 0 auto; box-sizing: border-box; height: auto; overflow: visible; }
                         .editable-area:focus { outline: 2px dashed #f99c26; background-color: #fffbeb; }
@@ -15145,7 +15145,7 @@
                 ? d.leavesPrint.waste
                 : (parseFloat(document.getElementById('calc-paper-waste-leaves')?.value) || 0);
             let dnAllowL = parseFloat(document.getElementById('calc-given-sheets-leaves')?.value) || 0;
-            let defaultDodatekL = Math.max(0, Math.round(calcWasteL + dnAllowL));
+            let defaultDodatekL = (dnAllowL > 0) ? Math.max(0, Math.round(dnAllowL)) : Math.max(0, Math.round(calcWasteL));
             let totalSheetsL = sheetsNeededL + defaultDodatekL;
             let finalSourceSheetsL = totalSheetsL > 0 ? Math.ceil(totalSheetsL / sourceYieldL) : 0;
 
@@ -15183,18 +15183,62 @@
                         </tr>
                     </table>`;
                 } else {
-                    printSectionL = `<table style="margin-top: 4px; width: 100%;">
-                        <tr>
-                            <td style="width: 15%; font-weight: bold;"><strong>${mTypeL}</strong> priprava:</td>
-                            <td class="bold" style="width: 55%;">${tiskModeL}</td>
-                            <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">priprava:</span> ${roundedPrepTimeL.toFixed(2).replace('.', ',')} h</td>
-                        </tr>
-                        <tr>
-                            <td>Tisk:</td>
-                            <td class="bold" style="width: 55%; white-space: nowrap;">${printMathStringL} &nbsp;&nbsp; (${mPassesL}x skozi stroj)</td>
-                            <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">tisk:</span> ${roundedPrintTimeL.toFixed(2).replace('.', ',')} h</td>
-                        </tr>
-                    </table>`;
+                    let _fullN = leavesSheetInfoDN.fullSheets || 0;
+                    let _fracN = leavesSheetInfoDN.fraction || 0;
+                    let _hasMultiForms = (_fullN > 1) || (_fullN >= 1 && _fracN > 0.01);
+                    if (_hasMultiForms && !(window.g_leavesSigConfig && window.g_leavesSigConfig.active)) {
+                        let _parts = [];
+                        for (let _fi = 1; _fi <= _fullN; _fi++) {
+                            _parts.push({ label: `${_fi}. cela pola`, weight: 1, isFrac: false });
+                        }
+                        if (_fracN > 0.01) {
+                            let _fLbl = Math.abs(_fracN - 0.5) < 0.05 ? 'Polovica (½ pole)'
+                                : (Math.abs(_fracN - 0.25) < 0.05 ? 'Četrtinka (¼ pole)'
+                                : (Math.abs(_fracN - 0.75) < 0.05 ? 'Tričetrtinka (¾ pole)'
+                                : `Ostanek (${_fracN.toFixed(2).replace('.', ',')} pole)`));
+                            _parts.push({ label: _fLbl, weight: _fracN, isFrac: true });
+                        }
+                        let _sumW = _parts.reduce((a, x) => a + x.weight, 0) || 1;
+                        let _usedNet = 0;
+                        let _usedDod = 0;
+                        let _mutPrepH = (mutNumL > 0 && mutPlatesL > 0) ? ((mutNumL * mutPlatesL * 6) / 60) : 0;
+                        let _formRowsHtml = _parts.map((pt, idx) => {
+                            let isLast = idx === _parts.length - 1;
+                            let fNet = isLast ? (sheetsNeededL - _usedNet) : Math.round(sheetsNeededL * (pt.weight / _sumW));
+                            let fDod = isLast ? (defaultDodatekL - _usedDod) : Math.round(defaultDodatekL / _parts.length);
+                            _usedNet += fNet;
+                            _usedDod += fDod;
+                            let fTot = fNet + fDod;
+                            let fPrep = Math.round(((basePrepPerFormL + (idx === 0 ? _mutPrepH : 0))) * 4) / 4;
+                            let fPrint = fTot > 0 ? Math.max(0.25, Math.round(((fTot * mPassesL) / 6000) * 4) / 4) : 0;
+                            return `<tr>
+                                <td style="font-weight:800;font-style:italic;white-space:nowrap;padding:2px 8px 2px 0;">${pt.label}:</td>
+                                <td style="white-space:nowrap;padding:2px 6px;">${fNet.toLocaleString('de-DE')} + ${fDod.toLocaleString('de-DE')} = <strong>${fTot.toLocaleString('de-DE')} pol</strong> <em>(${mPassesL}×)</em></td>
+                                <td style="text-align:right;white-space:nowrap;padding:2px 0 2px 8px;">priprava: <strong>${fPrep.toFixed(2).replace('.', ',')} h</strong> &nbsp;|&nbsp; tisk: <strong>${fPrint.toFixed(2).replace('.', ',')} h</strong></td>
+                            </tr>`;
+                        }).join('');
+                        printSectionL = `<table style="margin-top: 4px; width: 100%; border-collapse: collapse; font-size: 10.5pt;">
+                            ${_formRowsHtml}
+                            <tr style="border-top: 1.5px solid #000; background: #f3f4f6;">
+                                <td style="font-weight:900;padding:3px 8px 3px 0;">Skupaj (${mTypeL}):</td>
+                                <td style="font-weight:900;white-space:nowrap;padding:3px 6px;">${sheetsNeededL.toLocaleString('de-DE')} + ${defaultDodatekL.toLocaleString('de-DE')} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol <em>(${mPassesL}×)</em></td>
+                                <td style="text-align:right;font-weight:900;white-space:nowrap;padding:3px 0 3px 8px;">priprava: ${roundedPrepTimeL.toFixed(2).replace('.', ',')} h &nbsp;|&nbsp; tisk: ${roundedPrintTimeL.toFixed(2).replace('.', ',')} h</td>
+                            </tr>
+                        </table>`;
+                    } else {
+                        printSectionL = `<table style="margin-top: 4px; width: 100%;">
+                            <tr>
+                                <td style="width: 15%; font-weight: bold;"><strong>${mTypeL}</strong> priprava:</td>
+                                <td class="bold" style="width: 55%;">${tiskModeL}</td>
+                                <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">priprava:</span> ${roundedPrepTimeL.toFixed(2).replace('.', ',')} h</td>
+                            </tr>
+                            <tr>
+                                <td>Tisk:</td>
+                                <td class="bold" style="width: 55%; white-space: nowrap;">${printMathStringL} &nbsp;&nbsp; (${mPassesL}x skozi stroj)</td>
+                                <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">tisk:</span> ${roundedPrintTimeL.toFixed(2).replace('.', ',')} h</td>
+                            </tr>
+                        </table>`;
+                    }
                 }
             }
 
@@ -15257,7 +15301,7 @@
                     : (parseFloat(document.getElementById('calc-paper-waste-cover')?.value) || 0))
                 : 0;
             let dnAllowC = hasCover ? (parseFloat(document.getElementById('calc-given-sheets-cover')?.value) || 0) : 0;
-            let defaultDodatekC = hasCover ? Math.max(0, Math.round(calcWasteC + dnAllowC)) : 0;
+            let defaultDodatekC = hasCover ? ((dnAllowC > 0) ? Math.max(0, Math.round(dnAllowC)) : Math.max(0, Math.round(calcWasteC))) : 0;
             let totalSheetsC = hasCover ? (sheetsNeededC + defaultDodatekC) : 0;
             let finalSourceSheetsC = (hasCover && totalSheetsC > 0) ? Math.ceil(totalSheetsC / sourceYieldC) : 0;
 
@@ -15478,146 +15522,117 @@
             const perItemVal = calcRes ? (calcRes.perItem !== undefined ? calcRes.perItem : (calcRes.perItemFinal || 0)) : 0;
             const totalPriceVal = calcRes ? (calcRes.totalPrice || 0) : 0;
 
-            const defaultContent = `
-                <div class="header-top">
-                    <div style="width: 50%;">
-                        <div class="bold" style="font-size: 11pt;">${customer}${customerCode && customerCode !== '/' ? ` &nbsp;&nbsp;&nbsp; (Šifra stranke: ${customerCode})` : ''}</div>
-                        <div>${custAddress.replace(/\n/g, '<br>')}</div>
-                        <div>${custEmail ? custEmail + '<br>' : ''}</div>
+                        const defaultContent = `
+                <div class="dn-sheet">
+                    <div class="dn-header">
+                        <div class="dn-cust">
+                            <div class="dn-cust-name">${customer}</div>
+                            ${customerCode && customerCode !== '/' ? `<div style="font-size:10pt;color:#333;">Šifra stranke: <strong>${customerCode}</strong></div>` : ''}
+                            <div>${custAddress.replace(/\n/g, '<br>')}</div>
+                            ${custEmail ? `<div>${custEmail}</div>` : ''}
+                        </div>
+                        <div class="dn-meta">
+                            <div style="font-size:12pt;color:#333;">Tiskarna <strong style="color:#000;font-size:14.5pt;">PETRIČ</strong></div>
+                            <div style="margin-top:2px;">D.N.: <strong style="font-size:21pt;font-style:italic;text-decoration:underline;">${dnNum || '______'}</strong></div>
+                            <div style="font-size:10.5pt;font-style:italic;color:#333;">${date}</div>
+                            ${orderTypeLine1 ? `<div style="font-size:11.5pt;font-weight:900;font-style:italic;text-decoration:underline;">${orderTypeLine1}</div>` : ''}
+                            ${orderTypeLine2 ? `<div style="font-size:10.5pt;font-weight:700;font-style:italic;">${orderTypeLine2}</div>` : ''}
+                        </div>
                     </div>
-                    <div style="width: 50%; text-align: right; font-size: 16px; font-weight: bold;">
-                        Tiskarna PETRIČ
+
+                    <div class="dn-status">
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                            ${isUrgent ? `<span class="dn-urgent">NUJNO!</span>` : ''}
+                            <span style="font-size:12pt;">Rok izdelave: <strong class="dn-deadline">${deadline || '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'}</strong></span>
+                        </div>
+                        <div style="font-size:11pt;font-style:italic;color:#333;">Pon.: <strong style="color:#000;">${quoteNum || '/'}</strong> • ${preparedBy}</div>
+                    </div>
+
+                    <div class="dn-title">${product}${projectVersion ? ` <span style="font-size:11pt;font-weight:700;border:1.5px solid #000;padding:1px 6px;margin-left:6px;">${projectVersion}</span>` : ''}</div>
+
+                    <div class="dn-key-strip">
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Količina brošur</div>
+                            <div class="dn-kv">${q.toLocaleString('de-DE')} kos</div>
+                            <div class="dn-ks">${leavesPagesVal} strani notr.</div>
+                        </div>
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Zaprt / odprt format</div>
+                            <div class="dn-kv">${(closedWL && closedHL) ? `${closedWL} × ${closedHL} mm` : formatLeavesOpen}</div>
+                            <div class="dn-ks">odprt: ${formatLeavesOpen}</div>
+                        </div>
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Tisk notr. / ovitek</div>
+                            <div class="dn-kv">${colorsL}</div>
+                            <div class="dn-ks">${hasCover ? `ovitek: ${colorsC}` : 'brez ovitka'}</div>
+                        </div>
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Papir notr. / ovitek</div>
+                            <div class="dn-kv">${paperLeaves}</div>
+                            <div class="dn-ks">${hasCover ? paperCover : ''}</div>
+                        </div>
+                    </div>
+
+                    ${dnNotes ? `<div class="dn-warn">▲ OPOMBA: ${dnNotes.replace(/\n/g, '<br>')}</div>` : ''}
+
+                    <div class="dn-sec-title">Listi / vložek (notranjost) — ${leavesPagesVal} strani ${sheetsBreakdownL ? `<span style="font-weight:600;text-transform:none;">${sheetsBreakdownL}</span>` : ''}</div>
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">razrez listov</div><div class="dn-pk">06 razrez</div></div>
+                        <div class="dn-pb dn-razrez-row">
+                            <span>Iz skladišča: <span class="dn-box">${finalSourceSheetsL.toLocaleString('de-DE')} pol</span> <strong>${sourceWCmL} × ${sourceHCmL} cm ${sourceGrainL}</strong></span>
+                            <span style="font-weight:900;white-space:nowrap;">→ na:</span>
+                            <span style="white-space:nowrap;"><span class="dn-box">${totalSheetsL.toLocaleString('de-DE')} pol</span> <span class="dn-ul">${sheetWCmL} × ${sheetHCmL} cm</span> <em>(${sourceYieldL} iz pole • ${getStavekLabel(itemsLeaves)})</em></span>
+                        </div>
+                    </div>
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">tisk listov</div><div class="dn-pk">${mTypeL}</div></div>
+                        <div class="dn-pb">
+                            <div class="dn-run-inline"><strong>Listi:</strong> ${sheetsNeededL.toLocaleString('de-DE')} neto${defaultDodatekL > 0 ? ' + ' + defaultDodatekL.toLocaleString('de-DE') : ''} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol</div>
+                            ${printSectionL}
+                        </div>
+                    </div>
+
+                    ${coverSectionHtml ? `<div class="dn-sec-title">Ovitek</div>${coverSectionHtml}` : ''}
+
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">dodelava</div><div class="dn-pk">Dodelava</div></div>
+                        <div class="dn-pb">
+                            <div style="font-weight:900;margin-bottom:3px;">${(finishing && finishing !== '/') ? finishing : 'Brez posebne dodelave'}</div>
+                            ${finishingRowsHtml ? `<table class="dn-fin-table">${finishingRowsHtml}</table>` : ''}
+                            ${(hasTool || toolNumVal) ? `<div class="dn-warn" style="margin-top:4px;">▲ ORODJE: ${toolNumVal ? ('Izsekano z orodjem št.: ' + toolNumVal) : 'izdelava novega orodja Smole Branko'}</div>` : ''}
+                        </div>
+                    </div>
+
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">pakiranje</div><div class="dn-pk">Pakiranje</div></div>
+                        <div class="dn-pb" style="font-weight:800;">${packaging || '&nbsp;'}</div>
+                    </div>
+
+                    <div class="dn-phase" style="border-bottom:none;">
+                        <div class="dn-pl"><div class="dn-ps">Poraba</div><div class="dn-pk" style="font-size:12.5pt;">Material</div></div>
+                        <div class="dn-pb">
+                            <table class="dn-mat-table">
+                                ${(frontL + backL > 0 && mTypeL !== 'digital') ? `<tr><td>of. plošče — <strong>${mTypeL}</strong> (listi)</td><td style="text-align:right;"><span class="dn-box">${platesL} kos</span></td></tr>` : ''}
+                                <tr><td>${materialCode ? `<strong>[${materialCode}]</strong> ` : ''}Listi: ${paperLeaves} <strong>${sourceWCmL} × ${sourceHCmL} cm ${sourceGrainL}</strong></td><td style="text-align:right;"><span class="dn-box">${finalSourceSheetsL.toLocaleString('de-DE')} pol</span></td></tr>
+                                ${(hasCover && finalSourceSheetsC > 0) ? `
+                                ${(!isNoPrintC && mTypeC !== 'digital') ? `<tr><td>of. plošče — <strong>${mTypeC}</strong> (ovitek)</td><td style="text-align:right;"><span class="dn-box">${platesC} kos</span></td></tr>` : ''}
+                                <tr><td>${coverMaterialCode ? `<strong>[${coverMaterialCode}]</strong> ` : ''}Ovitek: ${paperCover} <strong>${sourceWCmC} × ${sourceHCmC} cm ${sourceGrainC}</strong></td><td style="text-align:right;"><span class="dn-box">${finalSourceSheetsC.toLocaleString('de-DE')} pol</span></td></tr>` : ''}
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="dn-bottom-tags">
+                        <span class="dn-tag">IZDOBAVITI TOČNO NAROČENO KOLIČINO!</span>
+                        <span class="dn-tag">${deliveryAddress ? 'Dostava: ' + deliveryAddress : 'Naša dostava!'} • Vzorce v nalog!</span>
+                    </div>
+                    <div class="dn-footer">
+                        <span>Pon.: <strong>${quoteNum || '/'}</strong></span>
+                        <span>Kos: <strong>${formatPrice(perItemVal, 4)}</strong></span>
+                        <span>1.000 kos: <strong>${formatPrice(perItemVal * 1000, 2)}</strong></span>
+                        <span>Skupaj: <strong>${formatPrice(totalPriceVal, 2)}</strong></span>
                     </div>
                 </div>
-                <table style="margin-top: 4px;">
-                    <tr>
-                        <td style="width: 50%;">
-                            <div style="font-size: 18px;"><span class="bold">Rok izdelave:</span> ${deadline || '__________________'}</div>
-                        </td>
-                        <td style="width: 50%; text-align: right; vertical-align: top;">
-                            <div class="bold" style="font-size: 20px; text-decoration: underline; margin-bottom: 2px;">D.N.: ${dnNum || '__________________'}</div>
-                            <div class="bold" style="font-size: 16px; font-style: italic; margin-bottom: 0px;">${date}</div>
-                            <div style="line-height: 1.3;">
-                                ${orderTypeLine1 ? `<div class="bold" style="font-size: 16px; font-style: italic; text-decoration: underline;${isUrgent ? ' color: red;' : ''}">${orderTypeLine1}</div>` : ''}
-                                ${orderTypeLine2 ? `<div class="bold" style="font-size: 16px; font-style: italic;">${orderTypeLine2}</div>` : ''}
-                            </div>
-                        </td>
-                    </tr>
-                </table>
-                <table style="margin-top: 4px; width: 100%;">
-                    <tr>
-                        <td class="bold" style="font-size: 20px; width: 70%;">
-                            ${product}
-                            ${projectVersion ? `<div style="font-size: 11pt; font-weight: normal; margin-top: 4px; color: #475569;">Verzija: ${projectVersion}</div>` : ''}
-                        </td>
-                        <td style="width: 30%; text-align: right; font-size: 18px;"></td>
-                    </tr>
-                </table>
-                <table style="margin-top: 4px; width: 100%;">
-                    <tr><td style="width: 15%;">Količina brošur:</td><td class="bold" style="font-size: 11pt;">${q.toLocaleString('de-DE')} kos</td></tr>
-                </table>
-                ${dnNotes ? `
-                <table style="margin-top: 4px; width: 100%;">
-                    <tr>
-                        <td style="width: 15%; vertical-align: top;"><span class="bold">Opis / pripombe:</span></td>
-                        <td class="bold" style="white-space: pre-wrap; font-size: 10pt;">${dnNotes}</td>
-                    </tr>
-                </table>
-                ` : ''}
-                <div class="row-divider"></div>
-                <div class="bold" style="font-size: 10.5pt; margin-bottom: 3px; color: #3b82f6;">📄 LISTI / VLOŽEK (NOTRANJOST) - obseg: ${leavesPagesVal} strani ${sheetsBreakdownL ? `<span style="font-weight: normal; color: #1e293b;">${sheetsBreakdownL}</span>` : ''}</div>
-                <table style="width: 100%;">
-                    ${(closedWL && closedHL) ? `<tr><td style="width: 15%;">Zaprt format:</td><td class="bold">${closedWL} x ${closedHL} mm</td></tr>` : ''}
-                    <tr><td style="width: 15%;">Odprt format:</td><td class="bold">${formatLeavesOpen}</td></tr>
-                    <tr><td>Material listi:</td><td class="bold">${paperLeaves}</td></tr>
-                    <tr><td>Tisk listi:</td><td class="bold">${colorsL}</td></tr>
-                    <tr><td>Količina pol (listi):</td><td class="bold">${sheetsNeededL.toLocaleString('de-DE')} neto${defaultDodatekL > 0 ? ' + ' + defaultDodatekL.toLocaleString('de-DE') + ' dodatek' : ''} = ${totalSheetsL.toLocaleString('de-DE')} tiskarskih pol</td></tr>
-                </table>
-                <table style="width: 100%;">
-                    <tr>
-                        <td style="width: 15%; vertical-align: top;">06 razrez:</td>
-                        <td class="bold">
-                            ${finalSourceSheetsL.toLocaleString('de-DE')} pol &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${sourceWCmL} x ${sourceHCmL} cm ${sourceGrainL} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; na &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                            <div style="display: inline-block; vertical-align: top;">
-                                ${totalSheetsL.toLocaleString('de-DE')} pol ${sheetWCmL} x ${sheetHCmL} cm &nbsp;&nbsp; (${sourceYieldL} iz pole)
-                                <div style="font-weight: bold; margin-top: 2px;">(${getStavekLabel(itemsLeaves)})</div>
-                            </div>
-                        </td>
-                    </tr>
-                </table>
-                ${printSectionL}
-                ${coverSectionHtml}
-                <div class="row-divider"></div>
-                <table style="width: 100%;">
-                    <tr>
-                        <td style="width: 15%;">Dodelava:</td>
-                        <td class="bold" style="width: 85%;" colspan="2">${(finishing && finishing !== '/') ? finishing : 'Brez posebne dodelave'}</td>
-                    </tr>
-                    ${finishingRowsHtml}
-                    ${(hasTool || toolNumVal) ? `
-                    <tr>
-                        <td style="width: 15%; padding-top: 6px; color: #ef4444; font-weight: bold;">Orodje:</td>
-                        <td class="bold" style="width: 85%; padding-top: 6px; color: #ef4444; font-weight: bold;" colspan="2">
-                            ${toolNumVal ? ('Izsekano z orodjem št.: ' + toolNumVal) : 'izdelava novega orodja Smole Branko'}
-                        </td>
-                    </tr>
-                    ` : ''}
-                    <tr>
-                        <td style="width: 15%; padding-top: 6px;">Pakiranje:</td>
-                        <td class="bold" style="width: 35%; padding-top: 6px;">${packaging || '__________________'}</td>
-                        <td style="width: 50%;"></td>
-                    </tr>
-                </table>
-                <div class="row-divider"></div>
-                <div class="bold" style="margin-bottom: 4px;">Poraba materiala:</div>
-                <table>
-                    ${(frontL + backL > 0 && mTypeL !== 'digital') ? `
-                    <tr>
-                        <td style="width: 55%;">of. plošče (<strong>${mTypeL}</strong>) - listi:</td>
-                        <td style="text-align: right;" class="bold">${platesL} kos</td>
-                    </tr>
-                    ` : ''}
-                    <tr>
-                        <td>${materialCode ? '[' + materialCode + '] ' : ''}Papir listi (${sourceWCmL} x ${sourceHCmL} cm ${sourceGrainL}) - ${paperLeaves}:</td>
-                        <td style="text-align: right;" class="bold">${finalSourceSheetsL.toLocaleString('de-DE')} pol</td>
-                    </tr>
-                    ${(hasCover && finalSourceSheetsC > 0) ? `
-                    ${(!isNoPrintC && mTypeC !== 'digital') ? `
-                    <tr>
-                        <td style="padding-top: 4px;">of. plošče (<strong>${mTypeC}</strong>) - ovitek:</td>
-                        <td style="text-align: right; padding-top: 4px;" class="bold">${platesC} kos</td>
-                    </tr>
-                    ` : ''}
-                    <tr>
-                        <td${(isNoPrintC || mTypeC === 'digital') ? ' style="padding-top: 4px;"' : ''}>${coverMaterialCode ? '[' + coverMaterialCode + '] ' : ''}Papir ovitek (${sourceWCmC} x ${sourceHCmC} cm ${sourceGrainC}) - ${paperCover}:</td>
-                        <td style="text-align: right;${(isNoPrintC || mTypeC === 'digital') ? ' padding-top: 4px;' : ''}" class="bold">${finalSourceSheetsC.toLocaleString('de-DE')} pol</td>
-                    </tr>
-                    ` : ''}
-                </table>
-                <div class="row-divider"></div>
-                <table>
-                    <tr>
-                        <td style="width: 50%;" class="bold">Izdobaviti točno naročeno količino!</td>
-                        <td style="width: 50%; text-align: right;" class="bold">${deliveryAddress ? 'Dostava na naslov: ' + deliveryAddress : 'Naša dostava!'}</td>
-                    </tr>
-                    <tr>
-                        <td>Obvezno par vzorcev tiskovine v nalog!</td>
-                        <td style="text-align: right;">Pred dostavo pokliči!</td>
-                    </tr>
-                </table>
-                <div class="row-divider"></div>
-                <table style="width: 100%; margin-bottom: 4px; font-size: 10.5pt; font-family: Arial, sans-serif;">
-                    <tr>
-                        <td style="width: 20%; white-space: nowrap;"><span class="bold">Št. ponudbe:</span> ${quoteNum || '/'}</td>
-                        <td style="width: 25%; text-align: center; white-space: nowrap;"><span class="bold">Cena za kos:</span> ${formatPrice(perItemVal, 4)}</td>
-                        <td style="width: 30%; text-align: center; white-space: nowrap;"><span class="bold">Cena za 1000 kos:</span> ${formatPrice(perItemVal * 1000, 2)}</td>
-                        <td style="width: 25%; text-align: right; white-space: nowrap;"><span class="bold">Skupaj:</span> ${formatPrice(totalPriceVal, 2)}</td>
-                    </tr>
-                </table>
-                <div class="row-divider"></div>
-                <div style="margin-top: 6px; font-size: 10px; font-style: italic;">Nalog pripravil: ${preparedBy}</div>
             `;
-
             let contentToRender = (typeof g_editedWorkOrderHTML !== 'undefined' && g_editedWorkOrderHTML) ? g_editedWorkOrderHTML : defaultContent;
 
             let html = `
@@ -15627,25 +15642,56 @@
                 <meta charset="utf-8">
                 <title>Delovni Nalog - ${dnNum || product}</title>
                 <style>
-                    body { font-family: Arial, sans-serif; font-size: 10.5pt; line-height: 1.15; color: #000; margin: 0; padding: 0; }
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 3px; }
+                    @page { size: A4 portrait; margin: 6mm 8mm; }
+                    * { box-sizing: border-box; }
+                    body { font-family: Arial, Helvetica, sans-serif; font-size: 11.5pt; line-height: 1.35; color: #000; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    table { width: 100%; border-collapse: collapse; margin: 0; font-size: 11pt; }
                     td, th { padding: 2px 4px; vertical-align: top; }
-                    .main-table th { background: #eee; border: 1px solid #ccc; font-size: 10.5pt; font-family: Arial, sans-serif; }
-                    .main-table td { border: 1px solid #ccc; }
-                    .header-top { display: flex; justify-content: space-between; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px; }
                     .bold { font-weight: bold; }
-                    .row-divider { border-top: 1px dashed #000; margin: 4px 0; }
+                    .row-divider { border-top: 1.5px solid #000; margin: 5px 0; }
+                    .dn-sheet { width: 100%; color: #000; }
+                    .dn-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 7px; }
+                    .dn-cust { font-size: 11pt; line-height: 1.3; }
+                    .dn-cust-name { font-size: 14pt; font-weight: 900; }
+                    .dn-meta { text-align: right; line-height: 1.25; }
+                    .dn-status { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+                    .dn-urgent { display: inline-block; background: #000; color: #fff; font-size: 12pt; font-weight: 900; padding: 2px 10px; letter-spacing: 0.6px; }
+                    .dn-deadline { font-size: 13.5pt; border: 2px solid #000; padding: 1px 8px; }
+                    .dn-title { font-size: 17pt; font-weight: 900; margin: 4px 0 6px 0; }
+                    .dn-sec-title { font-size: 11.5pt; font-weight: 900; text-transform: uppercase; border-bottom: 2px solid #000; padding: 3px 0 2px; margin: 8px 0 4px; letter-spacing: 0.3px; }
+                    .dn-key-strip { display: grid; grid-template-columns: 1fr 1.25fr 1fr 1.1fr; border-top: 2px solid #000; border-bottom: 2px solid #000; margin-bottom: 6px; }
+                    .dn-key-cell { padding: 6px 9px; border-right: 1px solid #999; }
+                    .dn-key-cell:last-child { border-right: none; }
+                    .dn-kl { font-size: 8.5pt; color: #444; text-transform: uppercase; letter-spacing: 0.3px; }
+                    .dn-kv { font-size: 13.5pt; font-weight: 900; font-style: italic; line-height: 1.15; margin-top: 1px; }
+                    .dn-ks { font-size: 10pt; margin-top: 2px; }
+                    .dn-warn { margin: 5px 0; padding: 5px 9px; border: 2px solid #000; border-left: 6px solid #000; background: #f3f4f6; font-size: 11.5pt; font-weight: 900; font-style: italic; }
+                    .dn-phase { display: grid; grid-template-columns: 102px 1fr; gap: 10px; border-bottom: 1px solid #aaa; padding: 6px 0; align-items: start; break-inside: avoid; }
+                    .dn-phase-grid { display: grid; grid-template-columns: 102px 1fr auto; gap: 10px; border-bottom: 1px solid #aaa; padding: 6px 0; align-items: start; break-inside: avoid; }
+                    .dn-ps { font-size: 8.5pt; font-style: italic; color: #444; line-height: 1.15; }
+                    .dn-pk { font-size: 11.5pt; font-weight: 900; font-style: italic; line-height: 1.2; }
+                    .dn-pb { font-size: 11pt; line-height: 1.35; min-width: 0; overflow: visible; }
+                    .dn-pt { font-size: 10.5pt; text-align: right; white-space: nowrap; border-left: 1px dotted #aaa; padding-left: 10px; line-height: 1.3; }
+                    .dn-razrez-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; flex-wrap: nowrap; white-space: nowrap; font-size: 10.5pt; }
+                    .dn-run-inline { font-size: 12.5pt; font-weight: 800; font-style: italic; }
+                    .dn-box { display: inline-block; border: 1.6px solid #000; padding: 0 6px; font-weight: 900; font-style: italic; font-size: 11.5pt; line-height: 1.28; }
+                    .dn-ul { font-weight: 800; font-style: italic; text-decoration: underline; }
+                    .dn-fin-table td { padding: 2px 4px; border-bottom: 1px dotted #bbb; font-size: 11pt; }
+                    .dn-fin-table tr:last-child td { border-bottom: none; }
+                    .dn-mat-table td { padding: 3px 4px; border-bottom: 1px dotted #bbb; font-size: 11.5pt; }
+                    .dn-mat-table tr:last-child td { border-bottom: none; }
+                    .dn-bottom-tags { display: flex; justify-content: space-between; gap: 8px; border-top: 2px solid #000; margin-top: 7px; padding-top: 6px; }
+                    .dn-tag { border: 1.6px solid #000; padding: 2px 8px; font-size: 10pt; font-weight: 900; }
+                    .dn-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-top: 1px solid #999; margin-top: 5px; padding-top: 4px; font-size: 10.5pt; color: #333; }
+                    .dn-footer strong { color: #000; }
                     @media print {
-                        @page { size: A4 portrait; margin: 5mm; }
                         .no-print { display: none !important; }
-                        html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; font-size: 9.5pt !important; line-height: 1.1 !important; }
-                        .editable-area { width: 100% !important; max-width: 210mm !important; box-sizing: border-box !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
-                        table { margin-bottom: 2px !important; margin-top: 2px !important; }
-                        td, th { padding: 1px 3px !important; }
-                        .row-divider { margin: 3px 0 !important; }
+                        html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; }
+                        .editable-area { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; padding: 0 !important; margin: 0 !important; height: auto !important; overflow: visible !important; }
                     }
+                    .editable-area { max-width: 100%; width: 100%; margin: 0; box-sizing: border-box; padding: 8px 14px; height: auto; overflow: visible; word-wrap: break-word; overflow-wrap: break-word; }
                     .editable-area:focus { outline: 2px dashed #3b82f6; background-color: #eff6ff; }
-                    .editable-area p, .editable-area div:not(.header-top) { margin: 0; padding: 0; }
+                    .editable-area p, .editable-area div:not(.header-top):not(.dn-header):not(.dn-status):not(.dn-key-strip):not(.dn-phase):not(.dn-phase-grid):not(.dn-razrez-row):not(.dn-bottom-tags):not(.dn-footer) { margin: 0; padding: 0; }
                     .editable-area.waiting-for-paste { cursor: cell !important; outline: 3px dashed #eab308 !important; background-color: #fffbeb !important; }
                 </style>
             </head>
