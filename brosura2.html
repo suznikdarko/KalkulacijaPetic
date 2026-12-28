@@ -1958,6 +1958,18 @@
                             </div>
 
                             <div
+                                style="flex: 1 1 0; display: flex; flex-direction: column; justify-content: space-between; background: rgba(59, 130, 246, 0.08); border: 1px dashed rgba(96, 165, 250, 0.45); border-radius: 4px; padding: 0.3rem; min-width: min-content; height: 54px; box-sizing: border-box;">
+
+                                <span
+                                    style="font-size: 0.8rem; color: #93c5fd; text-align: center; line-height: 1;">Dodatek ostanek (za DN)</span>
+
+                                <input type="number" id="calc-given-sheets-leaves-rest" placeholder="Kot cele..."
+                                    oninput="calculate();" onchange="calculate();"
+                                    style="width: 100%; text-align: center; font-size: 1.1rem; font-weight: bold; border: none; background: transparent; color: #ffffff; padding: 0; margin: 0; line-height: 1; outline: none; height: 1.1rem;">
+
+                            </div>
+
+                            <div
                                 style="flex: 1 1 0; display: flex; flex-direction: column; justify-content: space-between; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 4px; padding: 0.3rem; min-width: min-content; height: 54px; box-sizing: border-box;">
                                 <span id="quick-cut-sheets-leaves-sub"
                                     style="font-size: 0.78rem; color: #cbd5e1; text-align: center; line-height: 1; white-space: nowrap;">Pol za razrez</span>
@@ -7359,7 +7371,12 @@
                 // Posodobitev pol za razrez (z upoštevanim dodatkom iz kalkulatorja + ročnim dodatkom za DN)
                 const _srcYieldL = Math.max(1, parseFloat(document.getElementById('calc-source-yield')?.value) || 1);
                 const _allowL = parseFloat(document.getElementById('calc-given-sheets-leaves')?.value) || 0;
-                const _extraL = (_allowL > 0) ? _allowL : (wasteL || 0);
+                const _allowLRestRaw = document.getElementById('calc-given-sheets-leaves-rest')?.value;
+                const _allowLRest = (_allowLRestRaw !== undefined && _allowLRestRaw !== '') ? (parseFloat(_allowLRestRaw) || 0) : _allowL;
+                const _smL = (typeof getLeavesSheetMultiplier === 'function') ? getLeavesSheetMultiplier() : { fullSheets: 1, fraction: 0 };
+                const _extraL = (_allowL > 0 || (_allowLRestRaw !== undefined && _allowLRestRaw !== ''))
+                    ? ((_smL.fullSheets || 0) * _allowL + ((_smL.fraction || 0) > 0.01 ? _allowLRest : 0))
+                    : (wasteL || 0);
                 const _cutL = (sheetsNeededLeaves > 0) ? Math.ceil((sheetsNeededLeaves + _extraL) / _srcYieldL) : 0;
                 if (document.getElementById('quick-cut-sheets-leaves')) {
                     setT('quick-cut-sheets-leaves', _cutL > 0 ? (_cutL.toLocaleString('de-DE') + ' pol') : '0');
@@ -9429,6 +9446,7 @@
                     pSupplyH: gv('calc-paper-supply-h'),
                     pWaste: gv('calc-paper-waste-leaves'),
                     givenSheetsL: gv('calc-given-sheets-leaves'),
+                    givenSheetsLRest: gv('calc-given-sheets-leaves-rest'),
                     givenSheetsC: gv('calc-given-sheets-cover'),
                     orderedSheetsL: gv('calc-ordered-sheets-leaves'),
                     paperPackEnabledL: gc('calc-paper-pack-enabled-leaves'),
@@ -10051,7 +10069,8 @@
                 setVal('item-orientation-cover', 'auto');
                 setVal('calc-color-front-leaves', '0');
                 setVal('calc-color-back-leaves', '0');
-                setVal('calc-given-sheets-leaves', '');
+                setVal('calc-given-sheets-leaves', '');
+                setVal('calc-given-sheets-leaves-rest', '');
                 setVal('calc-color-front-cover', '0');
                 setVal('calc-color-back-cover', '0');
                 setVal('calc-given-sheets-cover', '');
@@ -12241,6 +12260,7 @@
                         pSupplyH: gv('calc-paper-supply-h'),
                         pWaste: gv('calc-paper-waste-leaves'),
                         givenSheetsL: gv('calc-given-sheets-leaves'),
+                    givenSheetsLRest: gv('calc-given-sheets-leaves-rest'),
                         givenSheetsC: gv('calc-given-sheets-cover'),
                         orderedSheetsL: gv('calc-ordered-sheets-leaves'),
                         paperPackEnabledL: gc('calc-paper-pack-enabled-leaves'),
@@ -12888,7 +12908,8 @@
             setV('calc-paper-waste-cover-manual', inp.wasteManualC !== undefined ? inp.wasteManualC : (proj.wasteManualC !== undefined ? proj.wasteManualC : ''));
             setV('calc-paper-waste-leaves', inp.pWaste || inp.wasteL);
             setV('calc-paper-waste-cover', inp.wasteC);
-            setV('calc-given-sheets-leaves', inp.givenSheetsL || '');
+            setV('calc-given-sheets-leaves', inp.givenSheetsL || '');
+            setV('calc-given-sheets-leaves-rest', inp.givenSheetsLRest || '');
             setV('calc-given-sheets-cover', inp.givenSheetsC || '');
             setV('calc-ordered-sheets-leaves', inp.orderedSheetsL || '');
             setV('calc-paper-pack-enabled-leaves', inp.paperPackEnabledL || false, true);
@@ -13488,6 +13509,7 @@
                         pWaste: gv('calc-paper-waste-leaves'),
 
                         givenSheetsL: gv('calc-given-sheets-leaves'),
+                    givenSheetsLRest: gv('calc-given-sheets-leaves-rest'),
 
                         givenSheetsC: gv('calc-given-sheets-cover'),
 
@@ -15145,8 +15167,17 @@
                 ? d.leavesPrint.waste
                 : (parseFloat(document.getElementById('calc-paper-waste-leaves')?.value) || 0);
             let dnAllowL = parseFloat(document.getElementById('calc-given-sheets-leaves')?.value) || 0;
+            let _dnAllowLRestEl = document.getElementById('calc-given-sheets-leaves-rest');
+            let _hasDnAllowLRest = _dnAllowLRestEl && _dnAllowLRestEl.value !== '';
+            let dnAllowLRest = _hasDnAllowLRest ? (Math.max(0, Math.round(parseFloat(_dnAllowLRestEl.value) || 0))) : dnAllowL;
+            let _hasManualDodL = (dnAllowL > 0) || _hasDnAllowLRest;
             let defaultDodatekL = (dnAllowL > 0) ? Math.max(0, Math.round(dnAllowL)) : Math.max(0, Math.round(calcWasteL));
-            let totalSheetsL = sheetsNeededL + defaultDodatekL;
+            let _lsMultPre = (typeof getLeavesSheetMultiplier === 'function') ? getLeavesSheetMultiplier() : { fullSheets: 1, fraction: 0 };
+            let _hasMultiPre = ((_lsMultPre.fullSheets || 0) > 1) || ((_lsMultPre.fullSheets || 0) >= 1 && (_lsMultPre.fraction || 0) > 0.01);
+            let _effectiveSumDodL = (_hasMultiPre && (dnAllowL > 0 || _hasDnAllowLRest))
+                ? ((_lsMultPre.fullSheets || 0) * ((dnAllowL > 0) ? Math.round(dnAllowL) : Math.round(calcWasteL)) + ((_lsMultPre.fraction || 0) > 0.01 ? (_hasDnAllowLRest ? dnAllowLRest : ((dnAllowL > 0) ? Math.round(dnAllowL) : Math.round(calcWasteL))) : 0))
+                : defaultDodatekL;
+            let totalSheetsL = sheetsNeededL + _effectiveSumDodL;
             let finalSourceSheetsL = totalSheetsL > 0 ? Math.ceil(totalSheetsL / sourceYieldL) : 0;
 
             let mTypeL = document.getElementById('calc-machine-type-leaves')?.value || 'S4';
@@ -15159,8 +15190,8 @@
 
             let leavesSheetInfoDN = (typeof getLeavesSheetMultiplier === 'function') ? getLeavesSheetMultiplier() : { wasteMultiplier: 1, multiplier: 1 };
             let formPrepMultL = Math.max(1, leavesSheetInfoDN.wasteMultiplier || 1);
-            let basePrepPerFormL = (effSVL_DN || isObratL || backL > 0) ? 0.75 : 0.5;
-            let prepTimeL = (basePrepPerFormL * formPrepMultL) + ((mutNumL > 0 && mutPlatesL > 0) ? ((mutNumL * mutPlatesL * 6) / 60) : 0);
+            let basePrepPerFormL = (effSVL_DN || isObratL) ? 0.75 : (backL > 0 ? 1.0 : 0.5);
+            let prepTimeL = basePrepPerFormL * Math.max(1, ((leavesSheetInfoDN.fullSheets || 0) + ((leavesSheetInfoDN.fraction || 0) > 0.01 ? 1 : 0)));
             let dnPrintHoursL = (totalSheetsL * mPassesL) / 6000;
 
             let tiskModeL = "1 prehod";
@@ -15170,7 +15201,9 @@
 
             let roundedPrepTimeL = Math.round(prepTimeL * 4) / 4;
             let roundedPrintTimeL = totalSheetsL > 0 ? Math.max(0.25, Math.round(dnPrintHoursL * 4) / 4) : 0;
-            let printMathStringL = `${sheetsNeededL.toLocaleString('de-DE')} + ${defaultDodatekL.toLocaleString('de-DE')} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol`;
+            let printMathStringL = _hasManualDodL
+                ? `${sheetsNeededL.toLocaleString('de-DE')} + ${defaultDodatekL.toLocaleString('de-DE')} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol`
+                : `${sheetsNeededL.toLocaleString('de-DE')} + _______ = _______ tisk. pol`;
 
             let printSectionL = '';
             if (frontL + backL > 0) {
@@ -15202,27 +15235,34 @@
                         let _usedNet = 0;
                         let _usedDod = 0;
                         let _mutPrepH = (mutNumL > 0 && mutPlatesL > 0) ? ((mutNumL * mutPlatesL * 6) / 60) : 0;
+                        let _baseDodFull = (dnAllowL > 0) ? Math.max(0, Math.round(dnAllowL)) : Math.max(0, Math.round(calcWasteL));
+                        let _baseDodRest = _hasDnAllowLRest ? dnAllowLRest : _baseDodFull;
+                        let _sumDodAll = _parts.reduce((acc, pt) => acc + (pt.isFrac ? _baseDodRest : _baseDodFull), 0);
+                        let _sumTotAll = sheetsNeededL + _sumDodAll;
+                        let _sumPrintAll = _sumTotAll > 0 ? Math.max(0.25, Math.round(((_sumTotAll * mPassesL) / 6000) * 4) / 4) : 0;
+                        let _sumPrepAll = 0;
                         let _formRowsHtml = _parts.map((pt, idx) => {
                             let isLast = idx === _parts.length - 1;
                             let fNet = isLast ? (sheetsNeededL - _usedNet) : Math.round(sheetsNeededL * (pt.weight / _sumW));
-                            let fDod = isLast ? (defaultDodatekL - _usedDod) : Math.round(defaultDodatekL / _parts.length);
+                            let fDod = pt.isFrac ? _baseDodRest : _baseDodFull;
                             _usedNet += fNet;
                             _usedDod += fDod;
                             let fTot = fNet + fDod;
-                            let fPrep = Math.round(((basePrepPerFormL + (idx === 0 ? _mutPrepH : 0))) * 4) / 4;
+                            let fPrep = Math.round(((pt.isFrac && !effSVL_DN && backL > 0) ? 0.75 : basePrepPerFormL) * 4) / 4;
+                            _sumPrepAll += fPrep;
                             let fPrint = fTot > 0 ? Math.max(0.25, Math.round(((fTot * mPassesL) / 6000) * 4) / 4) : 0;
                             return `<tr>
                                 <td style="font-weight:800;font-style:italic;white-space:nowrap;padding:2px 8px 2px 0;">${pt.label}:</td>
-                                <td style="white-space:nowrap;padding:2px 6px;">${fNet.toLocaleString('de-DE')} + ${fDod.toLocaleString('de-DE')} = <strong>${fTot.toLocaleString('de-DE')} pol</strong> <em>(${mPassesL}×)</em></td>
-                                <td style="text-align:right;white-space:nowrap;padding:2px 0 2px 8px;">priprava: <strong>${fPrep.toFixed(2).replace('.', ',')} h</strong> &nbsp;|&nbsp; tisk: <strong>${fPrint.toFixed(2).replace('.', ',')} h</strong></td>
+                                <td style="white-space:nowrap;padding:2px 6px;">${fNet.toLocaleString('de-DE')} + <input type="number" class="dn-dod-inp" data-net="${fNet}" data-passes="${mPassesL}" value="${_hasManualDodL ? fDod : ''}" placeholder="___" min="0" step="5" oninput="recalcDnForms(this)" style="width:62px;font-weight:900;font-size:10.5pt;text-align:right;border:1px dashed #64748b;border-radius:3px;padding:0 3px;background:#fffbeb;" /> = <strong class="dn-form-tot">${_hasManualDodL ? fTot.toLocaleString('de-DE') + ' pol' : '_______ pol'}</strong> <em>(${mPassesL}×<span class="dn-ob-lbl">${(pt.isFrac && !effSVL_DN && backL > 0) ? ' — OB' : ''}</span>)</em>${(pt.isFrac && !effSVL_DN && backL > 0) ? ` <label class="no-print" style="margin-left:5px;font-size:9pt;cursor:pointer;font-weight:700;" title="Preklopi OB (0,75 h) / 4/4 (1,00 h)"><input type="checkbox" class="dn-ob-chk" checked data-prep-ob="0.75" data-prep-44="${basePrepPerFormL}" onchange="toggleDnFormOb(this)" style="vertical-align:middle;" />OB</label>` : ''}</td>
+                                <td style="text-align:right;white-space:nowrap;padding:2px 0 2px 8px;">priprava: <strong class="dn-form-prep" data-prep="${fPrep}">${fPrep.toFixed(2).replace('.', ',')} h</strong> &nbsp;|&nbsp; tisk: <strong class="dn-form-tisk">${fPrint.toFixed(2).replace('.', ',')} h</strong></td>
                             </tr>`;
                         }).join('');
                         printSectionL = `<table style="margin-top: 4px; width: 100%; border-collapse: collapse; font-size: 10.5pt;">
                             ${_formRowsHtml}
                             <tr style="border-top: 1.5px solid #000; background: #f3f4f6;">
                                 <td style="font-weight:900;padding:3px 8px 3px 0;">Skupaj (${mTypeL}):</td>
-                                <td style="font-weight:900;white-space:nowrap;padding:3px 6px;">${sheetsNeededL.toLocaleString('de-DE')} + ${defaultDodatekL.toLocaleString('de-DE')} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol <em>(${mPassesL}×)</em></td>
-                                <td style="text-align:right;font-weight:900;white-space:nowrap;padding:3px 0 3px 8px;">priprava: ${roundedPrepTimeL.toFixed(2).replace('.', ',')} h &nbsp;|&nbsp; tisk: ${roundedPrintTimeL.toFixed(2).replace('.', ',')} h</td>
+                                <td style="font-weight:900;white-space:nowrap;padding:3px 6px;">${sheetsNeededL.toLocaleString('de-DE')} + <span class="dn-sum-dod">${_hasManualDodL ? _sumDodAll.toLocaleString('de-DE') : '_______'}</span> = <span class="dn-sum-tot">${_hasManualDodL ? _sumTotAll.toLocaleString('de-DE') : '_______'}</span> tisk. pol <em>(${mPassesL}×)</em></td>
+                                <td style="text-align:right;font-weight:900;white-space:nowrap;padding:3px 0 3px 8px;">priprava: <span class="dn-sum-prep">${_sumPrepAll.toFixed(2).replace('.', ',')} h</span> &nbsp;|&nbsp; tisk: <span class="dn-sum-tisk">${_sumPrintAll.toFixed(2).replace('.', ',')} h</span></td>
                             </tr>
                         </table>`;
                     } else {
@@ -15301,6 +15341,7 @@
                     : (parseFloat(document.getElementById('calc-paper-waste-cover')?.value) || 0))
                 : 0;
             let dnAllowC = hasCover ? (parseFloat(document.getElementById('calc-given-sheets-cover')?.value) || 0) : 0;
+            let _hasManualDodC = (dnAllowC > 0);
             let defaultDodatekC = hasCover ? ((dnAllowC > 0) ? Math.max(0, Math.round(dnAllowC)) : Math.max(0, Math.round(calcWasteC))) : 0;
             let totalSheetsC = hasCover ? (sheetsNeededC + defaultDodatekC) : 0;
             let finalSourceSheetsC = (hasCover && totalSheetsC > 0) ? Math.ceil(totalSheetsC / sourceYieldC) : 0;
@@ -15313,8 +15354,8 @@
             if (isObratC && frontC > 0) mPassesC = Math.ceil(frontC / maxColorsDNC) * 2;
             if (effSVC_DN) mPassesC = 1;
 
-            let basePrepC = (effSVC_DN || isObratC || backC > 0) ? 0.75 : 0.5;
-            let prepTimeC = basePrepC + ((mutNumC > 0 && mutPlatesC > 0) ? ((mutNumC * mutPlatesC * 6) / 60) : 0);
+            let basePrepC = (effSVC_DN || isObratC) ? 0.75 : (backC > 0 ? 1.0 : 0.5);
+            let prepTimeC = basePrepC;
             let dnPrintHoursC = (totalSheetsC * mPassesC) / 6000;
 
             let tiskModeC = "1 prehod";
@@ -15324,7 +15365,9 @@
 
             let roundedPrepTimeC = Math.round(prepTimeC * 4) / 4;
             let roundedPrintTimeC = totalSheetsC > 0 ? Math.max(0.25, Math.round(dnPrintHoursC * 4) / 4) : 0;
-            let printMathStringC = `${sheetsNeededC.toLocaleString('de-DE')} + ${defaultDodatekC.toLocaleString('de-DE')} = ${totalSheetsC.toLocaleString('de-DE')} tisk. pol`;
+            let printMathStringC = _hasManualDodC
+                ? `${sheetsNeededC.toLocaleString('de-DE')} + ${defaultDodatekC.toLocaleString('de-DE')} = ${totalSheetsC.toLocaleString('de-DE')} tisk. pol`
+                : `${sheetsNeededC.toLocaleString('de-DE')} + _______ = _______ tisk. pol`;
 
             let printSectionC = '';
             if (hasCover && (frontC + backC > 0)) {
@@ -15370,31 +15413,41 @@
 
             let coverSectionHtml = '';
             if (hasCover) {
+                let _covTotBox = _hasManualDodC ? `${totalSheetsC.toLocaleString('de-DE')} pol` : '_______ pol';
+                let _covRunLine = _hasManualDodC
+                    ? `${sheetsNeededC.toLocaleString('de-DE')} neto + ${defaultDodatekC.toLocaleString('de-DE')} = ${totalSheetsC.toLocaleString('de-DE')} tisk. pol`
+                    : `${sheetsNeededC.toLocaleString('de-DE')} neto + _______ = _______ tisk. pol`;
+                let _covMathClean = _hasManualDodC
+                    ? `${sheetsNeededC.toLocaleString('de-DE')} + ${defaultDodatekC.toLocaleString('de-DE')} = <strong>${totalSheetsC.toLocaleString('de-DE')} pol</strong>`
+                    : `${sheetsNeededC.toLocaleString('de-DE')} + _______ = <strong>_______ pol</strong>`;
+                let _covPrintRow = (frontC + backC > 0)
+                    ? (mTypeC === 'digital'
+                        ? `<div style="margin-top:3px;font-size:10.5pt;">Digitalni tisk: ${_covMathClean} • ${colorsC}</div>`
+                        : `<table style="margin-top: 4px; width: 100%; border-collapse: collapse; font-size: 10.5pt;">
+                            <tr>
+                                <td style="font-weight:800;font-style:italic;white-space:nowrap;padding:2px 8px 2px 0;">${tiskModeC}:</td>
+                                <td style="white-space:nowrap;padding:2px 6px;">${_covMathClean} <em>(${mPassesC}×)</em></td>
+                                <td style="text-align:right;white-space:nowrap;padding:2px 0 2px 8px;">priprava: <strong>${roundedPrepTimeC.toFixed(2).replace('.', ',')} h</strong> &nbsp;|&nbsp; tisk: <strong>${roundedPrintTimeC.toFixed(2).replace('.', ',')} h</strong></td>
+                            </tr>
+                           </table>`)
+                    : `<div style="margin-top:2px;font-style:italic;">Brez tiska (0/0)</div>`;
                 coverSectionHtml = `
-                    <div class="row-divider"></div>
-                    <div class="bold" style="font-size: 10.5pt; margin-bottom: 3px; color: #f43f5e;">📕 OVITEK - obseg: ${coverPagesVal} strani</div>
-                    <table style="width: 100%;">
-                        ${coverQtyLine}
-                        ${(closedCW && closedCH) ? `<tr><td style="width: 15%;">Zaprt format:</td><td class="bold">${closedCW} x ${closedCH} mm</td></tr>` : ''}
-                        <tr><td style="width: 15%;">Odprt format:</td><td class="bold">${formatCoverOpen}</td></tr>
-                        <tr><td>Material ovitek:</td><td class="bold">${paperCover}</td></tr>
-                        <tr><td>Tisk ovitek:</td><td class="bold">${colorsC}</td></tr>
-                        <tr><td>Količina pol (ovitek):</td><td class="bold">${sheetsNeededC.toLocaleString('de-DE')} neto${defaultDodatekC > 0 ? ' + ' + defaultDodatekC.toLocaleString('de-DE') + ' dodatek' : ''} = ${totalSheetsC.toLocaleString('de-DE')} tiskarskih pol</td></tr>
-                    </table>
-                    <table style="width: 100%;">
-                        <tr>
-                            <td style="width: 15%; vertical-align: top;">06 razrez:</td>
-                            <td class="bold">
-                                ${finalSourceSheetsC.toLocaleString('de-DE')} pol &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${sourceWCmC} x ${sourceHCmC} cm ${sourceGrainC} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; na &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                                <div style="display: inline-block; vertical-align: top;">
-                                    ${totalSheetsC.toLocaleString('de-DE')} pol ${sheetWCmC} x ${sheetHCmC} cm &nbsp;&nbsp; (${sourceYieldC} iz pole)
-                                    <div style="font-weight: bold; margin-top: 2px;">(${getStavekLabel(itemsCover)})</div>
-                                </div>
-                            </td>
-                        </tr>
-                    </table>
-                    ${printSectionC}
-                `;
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">razrez ovitka</div><div class="dn-pk">06 razrez</div></div>
+                        <div class="dn-pb dn-razrez-row">
+                            <span>Iz skladišča: <span class="dn-box">${finalSourceSheetsC.toLocaleString('de-DE')} pol</span> <strong>${sourceWCmC} × ${sourceHCmC} cm ${sourceGrainC}</strong></span>
+                            <span style="font-weight:900;white-space:nowrap;">→ na:</span>
+                            <span style="white-space:nowrap;"><span class="dn-box">${_covTotBox}</span> <span class="dn-ul">${sheetWCmC} × ${sheetHCmC} cm</span> <em>(${sourceYieldC} iz pole • ${getStavekLabel(itemsCover)})</em></span>
+                        </div>
+                    </div>
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">tisk ovitka</div><div class="dn-pk">${(frontC + backC > 0) ? mTypeC : '0/0'}</div></div>
+                        <div class="dn-pb">
+                            ${coverQtyLine ? `<div style="font-weight:800;margin-bottom:2px;">Količina ovitkov: ${parsedCoverQty.toLocaleString('de-DE')} kos</div>` : ''}
+                            <div class="dn-run-inline"><strong>Ovitek (${coverPagesVal} str.):</strong> ${_covRunLine}</div>
+                            ${_covPrintRow}
+                        </div>
+                    </div>`;
             }
 
             // --- DODELAVA ---
@@ -15581,13 +15634,13 @@
                         <div class="dn-pb dn-razrez-row">
                             <span>Iz skladišča: <span class="dn-box">${finalSourceSheetsL.toLocaleString('de-DE')} pol</span> <strong>${sourceWCmL} × ${sourceHCmL} cm ${sourceGrainL}</strong></span>
                             <span style="font-weight:900;white-space:nowrap;">→ na:</span>
-                            <span style="white-space:nowrap;"><span class="dn-box">${totalSheetsL.toLocaleString('de-DE')} pol</span> <span class="dn-ul">${sheetWCmL} × ${sheetHCmL} cm</span> <em>(${sourceYieldL} iz pole • ${getStavekLabel(itemsLeaves)})</em></span>
+                            <span style="white-space:nowrap;"><span class="dn-box">${_hasManualDodL ? totalSheetsL.toLocaleString('de-DE') + ' pol' : '_______ pol'}</span> <span class="dn-ul">${sheetWCmL} × ${sheetHCmL} cm</span> <em>(${sourceYieldL} iz pole • ${getStavekLabel(itemsLeaves)})</em></span>
                         </div>
                     </div>
                     <div class="dn-phase">
                         <div class="dn-pl"><div class="dn-ps">tisk listov</div><div class="dn-pk">${mTypeL}</div></div>
                         <div class="dn-pb">
-                            <div class="dn-run-inline"><strong>Listi:</strong> ${sheetsNeededL.toLocaleString('de-DE')} neto${defaultDodatekL > 0 ? ' + ' + defaultDodatekL.toLocaleString('de-DE') : ''} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol</div>
+                            <div class="dn-run-inline"><strong>Listi:</strong> ${_hasManualDodL ? `${sheetsNeededL.toLocaleString('de-DE')} neto${_effectiveSumDodL > 0 ? ' + ' + _effectiveSumDodL.toLocaleString('de-DE') : ''} = ${totalSheetsL.toLocaleString('de-DE')} tisk. pol` : `${sheetsNeededL.toLocaleString('de-DE')} neto + _______ = _______ tisk. pol`}</div>
                             ${printSectionL}
                         </div>
                     </div>
@@ -15684,6 +15737,11 @@
                     .dn-tag { border: 1.6px solid #000; padding: 2px 8px; font-size: 10pt; font-weight: 900; }
                     .dn-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-top: 1px solid #999; margin-top: 5px; padding-top: 4px; font-size: 10.5pt; color: #333; }
                     .dn-footer strong { color: #000; }
+                    .dn-dod-inp::-webkit-outer-spin-button, .dn-dod-inp::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+                    .dn-dod-inp { -moz-appearance: textfield; }
+                    @media print {
+                        .dn-dod-inp { border: none !important; background: transparent !important; width: auto !important; padding: 0 !important; }
+                    }
                     @media print {
                         .no-print { display: none !important; }
                         html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; }
@@ -15708,6 +15766,57 @@
                     ${contentToRender}
                 </div>
                 <` + `script>
+                    window.toggleDnFormOb = function(chk) {
+                        const row = chk.closest('tr');
+                        const tbl = chk.closest('table');
+                        if (!row || !tbl) return;
+                        const isOb = !!chk.checked;
+                        const pVal = parseFloat(isOb ? chk.dataset.prepOb : chk.dataset.prep44) || (isOb ? 0.75 : 1.0);
+                        const lbl = row.querySelector('.dn-ob-lbl');
+                        if (lbl) lbl.textContent = isOb ? ' — OB' : '';
+                        const prepEl = row.querySelector('.dn-form-prep');
+                        if (prepEl) {
+                            prepEl.dataset.prep = pVal;
+                            prepEl.textContent = pVal.toFixed(2).replace('.', ',') + ' h';
+                        }
+                        let sumPrep = 0;
+                        tbl.querySelectorAll('.dn-form-prep').forEach(sp => {
+                            sumPrep += parseFloat(sp.dataset.prep) || 0;
+                        });
+                        const sumPrepEl = tbl.querySelector('.dn-sum-prep');
+                        if (sumPrepEl) sumPrepEl.textContent = sumPrep.toFixed(2).replace('.', ',') + ' h';
+                    };
+                    window.recalcDnForms = function(el) {
+                        const tbl = el.closest('table');
+                        if (!tbl) return;
+                        let sumDod = 0, sumTot = 0, sumPasses = 1;
+                        tbl.querySelectorAll('.dn-dod-inp').forEach(inp => {
+                            const net = parseInt(inp.dataset.net, 10) || 0;
+                            const passes = parseInt(inp.dataset.passes, 10) || 1;
+                            const dod = Math.max(0, parseInt(inp.value, 10) || 0);
+                            const tot = net + dod;
+                            sumDod += dod;
+                            sumTot += tot;
+                            sumPasses = passes;
+                            const row = inp.closest('tr');
+                            const totEl = row.querySelector('.dn-form-tot');
+                            const tiskEl = row.querySelector('.dn-form-tisk');
+                            if (totEl) totEl.textContent = tot.toLocaleString('de-DE') + ' pol';
+                            if (tiskEl) {
+                                const h = tot > 0 ? Math.max(0.25, Math.round(((tot * passes) / 6000) * 4) / 4) : 0;
+                                tiskEl.textContent = h.toFixed(2).replace('.', ',') + ' h';
+                            }
+                        });
+                        const sd = tbl.querySelector('.dn-sum-dod');
+                        const st = tbl.querySelector('.dn-sum-tot');
+                        const sh = tbl.querySelector('.dn-sum-tisk');
+                        if (sd) sd.textContent = sumDod.toLocaleString('de-DE');
+                        if (st) st.textContent = sumTot.toLocaleString('de-DE');
+                        if (sh) {
+                            const th = sumTot > 0 ? Math.max(0.25, Math.round(((sumTot * sumPasses) / 6000) * 4) / 4) : 0;
+                            sh.textContent = th.toFixed(2).replace('.', ',') + ' h';
+                        }
+                    };
                     var g_lastSaveHandle = null;
                     let moveData = null;
                     let waitingForPaste = false;
