@@ -74,3 +74,6 @@ def test_tenovis_basket_and_new_item_clears_fields(app_page):
     tenovis.locator("#btn-new-item-same-quote-inline").click()
     expect(tenovis.locator("#calc-project-name")).to_have_value("")
     expect(tenovis.locator("#quantity")).to_have_value("")
+    # Only one DN button should exist (no duplicate DN (ČB TEST))
+    expect(tenovis.locator('button:has-text("DN (ČB TEST)")')).to_have_count(0)
+    expect(tenovis.locator('button[onclick*="printWorkOrderCB"]')).to_have_count(2)
