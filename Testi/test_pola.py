@@ -169,3 +169,67 @@ def test_pola_finishing_folded_format_margin_and_basket(app_page):
     pola.locator("#btn-new-item-same-quote-inline").click()
     expect(pola.locator("#calc-project-name")).to_have_value("")
     expect(pola.locator("#quantity")).to_have_value("")
+
+
+def test_pola_basket_preserves_edited_dn_per_item(app_page):
+    """POLA: switching basket items must save and restore each item's edited DN HTML and header."""
+    pola = switch_main_tab(app_page, "pola")
+    click_calc_tab(pola, "btn-calc-tab-vse")
+
+    # Add item A
+    set_input_value(pola, "#calc-project-name", "Postavka A")
+    set_input_value(pola, "#width", "210")
+    set_input_value(pola, "#height", "297")
+    set_input_value(pola, "#quantity", "500")
+    set_input_value(pola, "#calc-paper-weight", "135")
+    set_input_value(pola, "#calc-paper-price", "1200")
+    pola.locator('.sticky-footer button[onclick*="addToBasket"]').last.click()
+    expect(pola.locator("#basket-items-list")).to_contain_text("Postavka A")
+
+    # Save edited DN for item A via the same helper the DN popup calls
+    body = pola.locator("body")
+    saved_a = body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_HEADER_A_1972</div>')")
+    assert saved_a is True
+
+    # Add item B
+    set_input_value(pola, "#calc-project-name", "Postavka B")
+    set_input_value(pola, "#quantity", "1000")
+    pola.locator('.sticky-footer button[onclick*="addToBasket"]').last.click()
+    expect(pola.locator("#basket-items-list")).to_contain_text("Postavka B")
+
+    # Save edited DN for item B
+    saved_b = body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_HEADER_B_1973</div>')")
+    assert saved_b is True
+
+    ids = body.evaluate("""() => {
+        const list = JSON.parse(localStorage.getItem('petric_quote_basket') || '[]');
+        return {
+            a: (list.find(x => x.name === 'Postavka A') || {}).id,
+            b: (list.find(x => x.name === 'Postavka B') || {}).id
+        };
+    }""")
+    assert ids["a"] is not None and ids["b"] is not None
+
+    # Switch to A -> must restore A's edited DN
+    body.evaluate(f"() => loadBasketCalculation({ids['a']!r})")
+    dn_a = body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_HEADER_A_1972" in dn_a
+    assert "DN_HEADER_B_1973" not in dn_a
+
+    # Switch back to B -> must restore B's edited DN
+    body.evaluate(f"() => loadBasketCalculation({ids['b']!r})")
+    dn_b = body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_HEADER_B_1973" in dn_b
+    assert "DN_HEADER_A_1972" not in dn_b
+
+    # Verify both are persisted in localStorage
+    stored = body.evaluate("""() => {
+        const list = JSON.parse(localStorage.getItem('petric_quote_basket') || '[]');
+        return {
+            a: ((list.find(x => x.name === 'Postavka A') || {}).snapshot || {}).editedWorkOrderHTML || '',
+            b: ((list.find(x => x.name === 'Postavka B') || {}).snapshot || {}).editedWorkOrderHTML || ''
+        };
+    }""")
+    assert "DN_HEADER_A_1972" in stored["a"]
+    assert "DN_HEADER_B_1973" in stored["b"]
+

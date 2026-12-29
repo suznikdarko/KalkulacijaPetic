@@ -6499,11 +6499,40 @@
             };
         }
 
+        window.saveEditedWorkOrderToActiveBasketItem = function(html) {
+            try {
+                g_editedWorkOrderHTML = (html !== undefined && html !== null) ? String(html) : '';
+                if (typeof quoteBasket !== 'undefined' && Array.isArray(quoteBasket) && quoteBasket.length > 0) {
+                    let targetItem = null;
+                    if (g_activeBasketItemId !== undefined && g_activeBasketItemId !== null && g_activeBasketItemId !== '') {
+                        targetItem = quoteBasket.find(it => String(it.id) === String(g_activeBasketItemId));
+                    }
+                    if (!targetItem) {
+                        targetItem = quoteBasket.find(it => it && it.isSelected);
+                    }
+                    if (targetItem) {
+                        if (!targetItem.snapshot) targetItem.snapshot = {};
+                        targetItem.snapshot.editedWorkOrderHTML = g_editedWorkOrderHTML;
+                        try { localStorage.setItem('petric_quote_basket', JSON.stringify(quoteBasket)); } catch (_lsErr) {}
+                        return true;
+                    }
+                }
+            } catch (_e) {}
+            return false;
+        };
+
         function loadBasketCalculation(id) {
             try {
                 var item = quoteBasket.find(x => x.id === id);
                 if (!item) return;
                 clearTimeout(g_basketSyncTimer);
+                if (g_activeBasketItemId !== null && String(g_activeBasketItemId) !== String(id)) {
+                    const prevIdx = quoteBasket.findIndex(x => String(x.id) === String(g_activeBasketItemId));
+                    if (prevIdx !== -1 && g_editedWorkOrderHTML) {
+                        if (!quoteBasket[prevIdx].snapshot) quoteBasket[prevIdx].snapshot = {};
+                        quoteBasket[prevIdx].snapshot.editedWorkOrderHTML = g_editedWorkOrderHTML;
+                    }
+                }
                 g_activeBasketItemId = id;
                 quoteBasket.forEach(it => { it.isSelected = (it.id === id); });
                 localStorage.setItem('petric_quote_basket', JSON.stringify(quoteBasket));
@@ -6535,7 +6564,9 @@
                     var ordEl = document.getElementById('ordered-quantity');
                     if (ordEl) ordEl.value = item.quantities[0].qty;
                 }
-                g_editedWorkOrderHTML = '';
+                if (!(item.snapshot && item.snapshot.inputs)) {
+                    g_editedWorkOrderHTML = (item.snapshot && item.snapshot.editedWorkOrderHTML) ? item.snapshot.editedWorkOrderHTML : '';
+                }
                 if (typeof calculatePrice === 'function') calculatePrice();
                 if (typeof renderDetailedSpec === 'function') renderDetailedSpec();
                 renderBasket();
@@ -11433,22 +11464,25 @@
                                 const op = window.opener;
                                 op.g_editedWorkOrderHTML = area.innerHTML;
                                 try {
-                                    const bList = op.quoteBasket || (typeof op.g_quoteBasket !== 'undefined' ? op.g_quoteBasket : null);
-                                    if (Array.isArray(bList) && bList.length > 0) {
-                                        const activeId = op.g_activeBasketItemId || op.activeBasketItemId;
-                                        let targetItem = null;
-                                        if (activeId !== undefined && activeId !== null && activeId !== '') {
-                                            targetItem = bList.find(it => String(it.id) === String(activeId));
-                                        }
-                                        if (!targetItem) {
-                                            targetItem = bList.find(it => it && it.isSelected);
-                                        }
-                                        if (targetItem) {
-                                            if (!targetItem.snapshot) targetItem.snapshot = {};
-                                            targetItem.snapshot.editedWorkOrderHTML = area.innerHTML;
-                                            if (typeof op.saveBasket === 'function') op.saveBasket();
-                                            if (typeof op.saveBasketToLocalStorage === 'function') op.saveBasketToLocalStorage();
-                                            if (typeof op.updateBasketUI === 'function') op.updateBasketUI();
+                                    // Samodejno zapiši urejen DN tudi v trenutno aktivno postavko košarice
+                                    if (typeof op.saveEditedWorkOrderToActiveBasketItem === 'function') {
+                                        op.saveEditedWorkOrderToActiveBasketItem(area.innerHTML);
+                                    } else {
+                                        const bList = op.quoteBasket || (typeof op.g_quoteBasket !== 'undefined' ? op.g_quoteBasket : null);
+                                        if (Array.isArray(bList) && bList.length > 0) {
+                                            const activeId = op.g_activeBasketItemId || op.activeBasketItemId;
+                                            let targetItem = null;
+                                            if (activeId !== undefined && activeId !== null && activeId !== '') {
+                                                targetItem = bList.find(it => String(it.id) === String(activeId));
+                                            }
+                                            if (!targetItem) {
+                                                targetItem = bList.find(it => it && it.isSelected);
+                                            }
+                                            if (targetItem) {
+                                                if (!targetItem.snapshot) targetItem.snapshot = {};
+                                                targetItem.snapshot.editedWorkOrderHTML = area.innerHTML;
+                                                try { op.localStorage.setItem('petric_quote_basket', JSON.stringify(bList)); } catch (_lsErr) {}
+                                            }
                                         }
                                     }
                                     if (typeof op.saveDraftToLocalStorage === 'function') op.saveDraftToLocalStorage();

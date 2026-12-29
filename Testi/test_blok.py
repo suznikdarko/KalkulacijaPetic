@@ -76,3 +76,42 @@ def test_blok_basket_and_new_item_clear(app_page):
     blok.locator("#btn-new-item-same-quote-inline").click()
     expect(blok.locator("#calc-project-name")).to_have_value("")
     expect(blok.locator("#quantity")).to_have_value("")
+
+
+def test_blok_basket_preserves_edited_dn_per_item(app_page):
+    """BLOK: switching basket items preserves each item's edited DN HTML."""
+    blok = switch_main_tab(app_page, "blok")
+    click_calc_tab(blok, "btn-calc-tab-vse")
+    body = blok.locator("body")
+
+    set_input_value(blok, "#calc-project-name", "Blok A")
+    set_input_value(blok, "#width", "210")
+    set_input_value(blok, "#height", "297")
+    set_input_value(blok, "#calc-leaves", "25")
+    set_input_value(blok, "#quantity", "300")
+    set_input_value(blok, "#calc-paper-weight", "80")
+    set_input_value(blok, "#calc-paper-price", "1050")
+    blok.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(blok.locator("#basket-items-list")).to_contain_text("Blok A")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_BLOK_A</div>')") is True
+
+    set_input_value(blok, "#calc-project-name", "Blok B")
+    set_input_value(blok, "#quantity", "600")
+    blok.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(blok.locator("#basket-items-list")).to_contain_text("Blok B")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_BLOK_B</div>')") is True
+
+    ids = body.evaluate("""() => {
+        const list = JSON.parse(localStorage.getItem('petric_quote_basket') || '[]');
+        return {
+            a: (list.find(x => x.name === 'Blok A') || {}).id,
+            b: (list.find(x => x.name === 'Blok B') || {}).id
+        };
+    }""")
+    body.evaluate(f"() => loadBasketCalculation({ids['a']!r})")
+    assert "DN_BLOK_A" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_BLOK_B" not in body.evaluate("() => g_editedWorkOrderHTML")
+
+    body.evaluate(f"() => loadBasketCalculation({ids['b']!r})")
+    assert "DN_BLOK_B" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_BLOK_A" not in body.evaluate("() => g_editedWorkOrderHTML")

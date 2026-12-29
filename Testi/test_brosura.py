@@ -85,3 +85,42 @@ def test_brosura_basket_and_new_item(app_page):
     brosura.locator("#btn-new-item-same-quote-inline").click()
     expect(brosura.locator("#calc-project-name")).to_have_value("")
     expect(brosura.locator("#quantity")).to_have_value("")
+
+
+def test_brosura_basket_preserves_edited_dn_per_item(app_page):
+    """BROŠURA: switching basket items preserves each item's edited DN HTML."""
+    brosura = switch_main_tab(app_page, "brosura")
+    click_calc_tab(brosura, "btn-calc-tab-vse")
+    body = brosura.locator("body")
+
+    set_input_value(brosura, "#calc-project-name", "Brosura A")
+    set_input_value(brosura, "#closed-width", "210")
+    set_input_value(brosura, "#closed-height", "297")
+    set_input_value(brosura, "#calc-leaves", "16")
+    set_input_value(brosura, "#quantity", "500")
+    set_input_value(brosura, "#calc-paper-weight", "130")
+    set_input_value(brosura, "#calc-paper-price", "1150")
+    brosura.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(brosura.locator("#basket-items-list")).to_contain_text("Brosura A")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_BROSURA_A</div>')") is True
+
+    set_input_value(brosura, "#calc-project-name", "Brosura B")
+    set_input_value(brosura, "#quantity", "1000")
+    brosura.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(brosura.locator("#basket-items-list")).to_contain_text("Brosura B")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_BROSURA_B</div>')") is True
+
+    ids = body.evaluate("""() => {
+        const list = JSON.parse(localStorage.getItem('petric_quote_basket') || '[]');
+        return {
+            a: (list.find(x => x.name === 'Brosura A') || {}).id,
+            b: (list.find(x => x.name === 'Brosura B') || {}).id
+        };
+    }""")
+    body.evaluate(f"() => loadBasketCalculation({ids['a']!r})")
+    assert "DN_BROSURA_A" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_BROSURA_B" not in body.evaluate("() => g_editedWorkOrderHTML")
+
+    body.evaluate(f"() => loadBasketCalculation({ids['b']!r})")
+    assert "DN_BROSURA_B" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_BROSURA_A" not in body.evaluate("() => g_editedWorkOrderHTML")

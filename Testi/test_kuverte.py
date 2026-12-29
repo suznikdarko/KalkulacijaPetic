@@ -70,3 +70,39 @@ def test_kuverte_basket_and_clear(app_page):
     app_page.on("dialog", lambda d: d.accept())
     kuverte.locator('button[onclick*="clearBasket"]:visible').first.click()
     expect(kuverte.locator("#basket-container")).to_be_hidden()
+
+
+def test_kuverte_basket_preserves_edited_dn_per_item(app_page):
+    """KUVERTE: switching basket items preserves each item's edited DN HTML."""
+    kuverte = switch_main_tab(app_page, "kuverte")
+    click_calc_tab(kuverte, "btn-calc-tab-vse")
+    body = kuverte.locator("body")
+
+    set_input_value(kuverte, "#calc-project-name", "Kuverta A")
+    select_dropdown(kuverte, "#envelope-preset", "C5_LO")
+    set_input_value(kuverte, "#calc-quantities", "2000")
+    set_input_value(kuverte, "#calc-material-price", "30")
+    kuverte.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(kuverte.locator("#basket-items-list")).to_contain_text("Kuverta A")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_KUVERTA_A</div>')") is True
+
+    set_input_value(kuverte, "#calc-project-name", "Kuverta B")
+    set_input_value(kuverte, "#calc-quantities", "4000")
+    kuverte.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(kuverte.locator("#basket-items-list")).to_contain_text("Kuverta B")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_KUVERTA_B</div>')") is True
+
+    ids = body.evaluate("""() => {
+        const list = JSON.parse(localStorage.getItem('petric_quote_basket') || '[]');
+        return {
+            a: (list.find(x => x.name === 'Kuverta A') || {}).id,
+            b: (list.find(x => x.name === 'Kuverta B') || {}).id
+        };
+    }""")
+    body.evaluate(f"() => loadBasketCalculation({ids['a']!r})")
+    assert "DN_KUVERTA_A" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_KUVERTA_B" not in body.evaluate("() => g_editedWorkOrderHTML")
+
+    body.evaluate(f"() => loadBasketCalculation({ids['b']!r})")
+    assert "DN_KUVERTA_B" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_KUVERTA_A" not in body.evaluate("() => g_editedWorkOrderHTML")

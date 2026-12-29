@@ -70,3 +70,41 @@ def test_etikete_basket_and_new_item(app_page):
     etikete.locator("#btn-new-item-same-quote-inline").click()
     expect(etikete.locator("#calc-project-name")).to_have_value("")
     expect(etikete.locator("#quantity")).to_have_value("")
+
+
+def test_etikete_basket_preserves_edited_dn_per_item(app_page):
+    """ETIKETE: switching basket items preserves each item's edited DN HTML."""
+    etikete = switch_main_tab(app_page, "etikete")
+    click_calc_tab(etikete, "btn-calc-tab-vse")
+    body = etikete.locator("body")
+
+    set_input_value(etikete, "#calc-project-name", "Etiketa A")
+    set_input_value(etikete, "#width", "100")
+    set_input_value(etikete, "#height", "70")
+    set_input_value(etikete, "#quantity", "5000")
+    set_input_value(etikete, "#calc-paper-weight", "90")
+    set_input_value(etikete, "#calc-paper-price", "1500")
+    etikete.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(etikete.locator("#basket-items-list")).to_contain_text("Etiketa A")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_ETIKETA_A</div>')") is True
+
+    set_input_value(etikete, "#calc-project-name", "Etiketa B")
+    set_input_value(etikete, "#quantity", "10000")
+    etikete.locator('button[onclick*="addToBasket"]:visible').first.click()
+    expect(etikete.locator("#basket-items-list")).to_contain_text("Etiketa B")
+    assert body.evaluate("() => window.saveEditedWorkOrderToActiveBasketItem('<div>DN_ETIKETA_B</div>')") is True
+
+    ids = body.evaluate("""() => {
+        const list = JSON.parse(localStorage.getItem('petric_quote_basket') || '[]');
+        return {
+            a: (list.find(x => x.name === 'Etiketa A') || {}).id,
+            b: (list.find(x => x.name === 'Etiketa B') || {}).id
+        };
+    }""")
+    body.evaluate(f"() => loadBasketCalculation({ids['a']!r})")
+    assert "DN_ETIKETA_A" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_ETIKETA_B" not in body.evaluate("() => g_editedWorkOrderHTML")
+
+    body.evaluate(f"() => loadBasketCalculation({ids['b']!r})")
+    assert "DN_ETIKETA_B" in body.evaluate("() => g_editedWorkOrderHTML")
+    assert "DN_ETIKETA_A" not in body.evaluate("() => g_editedWorkOrderHTML")
