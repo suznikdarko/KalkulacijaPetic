@@ -2440,7 +2440,7 @@
 
                         <!-- Marža / RVC & Minus cena (Zraven specifikacije) -->
                         <div class="finish-item" id="row-rvc-margin"
-                            style="background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.35); display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 8px; flex: 0 0 340px; min-width: 280px; max-width: 380px; position: sticky; top: 1rem; box-shadow: 0 4px 15px rgba(0,0,0,0.25);">
+                            style="background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.35); display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 12px 16px; border-radius: 8px; flex: 0 0 340px; min-width: 280px; max-width: 380px; position: sticky; top: 1rem; box-shadow: 0 4px 15px rgba(0,0,0,0.25);">
                             <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                                 <label style="font-weight:bold; color: #f59e0b; margin: 0; font-size: 0.9rem;">RVC /
                                     Marža (%)</label>
@@ -2457,6 +2457,7 @@
                                     style="font-weight:bold; color: #ef4444; margin: 0; cursor: pointer; white-space: nowrap; font-size: 0.9rem;">Minus
                                     cena 4,8%</label>
                             </div>
+                            <div id="per-qty-margin-container" style="display:none; width:100%; margin-top:8px;"></div>
                         </div>
                     </div>
 
@@ -6461,7 +6462,7 @@
                 }
 
                 let subtotal = subtotalWithoutDelivery + deliveryCost;
-                let marginPercent = parseFloat(document.getElementById('calc-margin').value) || 0;
+                let marginPercent = (typeof window.getEffectiveMargin === 'function') ? window.getEffectiveMargin(window.g_currentQtyIndex) : (parseFloat(document.getElementById('calc-margin').value) || 0);
                 let totalMargin = subtotal * (marginPercent / 100);
                 let totalPrice = subtotal + totalMargin;
 
@@ -7254,6 +7255,7 @@
                     printAllowanceC: gv('calc-print-allowance-cover'),
                     commercial: gv('calc-commercial'),
                     margin: gv('calc-margin'),
+                        perQtyMargins: (window.g_perQtyMargins || {}),
                     minusPrice: gc('calc-minus-price'),
                     finish: {
                         cilinder: { active: gc('f-cilinder-active'), prep: gv('f-cilinder-prep'), hours: gv('f-cilinder-hours'), rate: gv('f-cilinder-rate'), leaves: gc('f-cilinder-leaves'), cover: gc('f-cilinder-cover'), dodatek: gv('f-cilinder-dodatek'), toolNum: (document.getElementById('f-cilinder-tool-num') ? document.getElementById('f-cilinder-tool-num').value : ""), zasek: gc('f-cilinder-zasek'), izsek: gc('f-cilinder-izsek'), perforacija: gc('f-cilinder-perforacija'), zleb: gc('f-cilinder-zleb') },
@@ -7512,7 +7514,7 @@
 
             item.finishingText = getFinishingDesc();
 
-            qList.forEach(q => {
+            qList.forEach((q, _qIdx) => { window.g_currentQtyIndex = _qIdx;
                 const res = calculateForSingleQty(q);
                 if (res) {
                     item.quantities.push({
@@ -10164,6 +10166,7 @@
                         printAllowanceC: gv('calc-print-allowance-cover'),
                         commercial: gv('calc-commercial'),
                         margin: gv('calc-margin'),
+                        perQtyMargins: (window.g_perQtyMargins || {}),
                         minusPrice: gc('calc-minus-price'),
                         finish: {
                             cilinder: { active: gc('f-cilinder-active'), prep: gv('f-cilinder-prep'), hours: gv('f-cilinder-hours'), rate: gv('f-cilinder-rate'), leaves: gc('f-cilinder-leaves'), cover: gc('f-cilinder-cover'), dodatek: gv('f-cilinder-dodatek'), toolNum: (document.getElementById('f-cilinder-tool-num') ? document.getElementById('f-cilinder-tool-num').value : ""), zasek: gc('f-cilinder-zasek'), izsek: gc('f-cilinder-izsek'), perforacija: gc('f-cilinder-perforacija'), zleb: gc('f-cilinder-zleb') },
@@ -10758,6 +10761,7 @@
                 if (typeof toggleCbSupplyCustom === 'function') toggleCbSupplyCustom();
                 setV('calc-commercial', inp.commercial || 10);
                 setV('calc-margin', inp.margin);
+                if (typeof window.setPerQtyMargins === 'function') window.setPerQtyMargins(inp.perQtyMargins || proj.perQtyMargins || {});
                 if (document.getElementById('calc-minus-price')) document.getElementById('calc-minus-price').checked = inp.minusPrice || false;
 
                 // Load Header Extras
@@ -11148,6 +11152,7 @@
                         printAllowanceC: gv('calc-print-allowance-cover'),
                         commercial: gv('calc-commercial'),
                         margin: gv('calc-margin'),
+                        perQtyMargins: (window.g_perQtyMargins || {}),
                         minusPrice: gc('calc-minus-price'),
                         finish: {
                             cilinder: { active: gc('f-cilinder-active'), prep: gv('f-cilinder-prep'), hours: gv('f-cilinder-hours'), rate: gv('f-cilinder-rate'), leaves: gc('f-cilinder-leaves'), cover: gc('f-cilinder-cover'), dodatek: gv('f-cilinder-dodatek'), toolNum: (document.getElementById('f-cilinder-tool-num') ? document.getElementById('f-cilinder-tool-num').value : ""), zasek: gc('f-cilinder-zasek'), izsek: gc('f-cilinder-izsek'), perforacija: gc('f-cilinder-perforacija'), zleb: gc('f-cilinder-zleb') },
@@ -11471,7 +11476,7 @@
 
                 let quantities = [];
                 if (qList.length > 0) {
-                    qList.forEach(q => {
+                    qList.forEach((q, _qIdx) => { window.g_currentQtyIndex = _qIdx;
                         const res = calculateForSingleQty(q);
                         quantities.push({
                             qty: q,
@@ -12059,7 +12064,7 @@
 
             let specsHtml = '';
 
-            qtyArr.forEach((q) => {
+            qtyArr.forEach((q, _qIdx) => { window.g_currentQtyIndex = _qIdx;
                 let calcRes = calculateForSingleQty(q, true);
                 let d = calcRes ? calcRes.details : null;
                 if (!d) return;
@@ -15305,7 +15310,223 @@
             w.document.close();
             setTimeout(() => w.focus(), 200);
         }
-    </script>
+    
+        // === PER-QUANTITY MARGIN SUPPORT ===
+        window.g_perQtyMargins = window.g_perQtyMargins || {};
+        window.g_currentQtyIndex = undefined;
+        window.g_lastPerQtyKey = '';
+
+        window.parsePerQtyList = function() {
+            const qEl = document.getElementById('quantity');
+            const raw = (qEl && qEl.value) ? qEl.value : '';
+            return raw.split(',').map(s => parseFloat(s.trim().replace(/\./g, ''))).filter(n => !isNaN(n) && n > 0);
+        };
+
+        window.getEffectiveMargin = function(qtyIndex) {
+            const idx = (qtyIndex !== undefined && qtyIndex !== null && !isNaN(qtyIndex)) ? Number(qtyIndex) : window.g_currentQtyIndex;
+            if (idx !== undefined && idx !== null && !isNaN(idx) && window.g_perQtyMargins) {
+                const raw = window.g_perQtyMargins[String(idx)];
+                if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+                    const parsed = parseFloat(String(raw).replace(',', '.'));
+                    if (!isNaN(parsed)) return parsed;
+                }
+            }
+            const baseEl = document.getElementById('calc-margin');
+            return baseEl ? (parseFloat(String(baseEl.value).replace(',', '.')) || 0) : 0;
+        };
+
+        window.setPerQtyMargins = function(map) {
+            window.g_perQtyMargins = (map && typeof map === 'object') ? Object.assign({}, map) : {};
+            window.g_lastPerQtyKey = '';
+            if (typeof window.renderPerQtyMarginInputs === 'function') window.renderPerQtyMarginInputs(true);
+        };
+
+        window.renderPerQtyMarginInputs = function(force) {
+            const cont = document.getElementById('per-qty-margin-container');
+            if (!cont) return;
+            const qtys = window.parsePerQtyList();
+            if (qtys.length <= 1) {
+                cont.style.display = 'none';
+                if (window.g_lastPerQtyKey !== '') {
+                    cont.innerHTML = '';
+                    window.g_lastPerQtyKey = '';
+                }
+                return;
+            }
+            const baseVal = document.getElementById('calc-margin')?.value ?? '0';
+            const key = qtys.join('|') + '::' + baseVal;
+            cont.style.display = 'block';
+            if (!force && window.g_lastPerQtyKey === key && cont.children.length > 0) return;
+            const active = document.activeElement;
+            if (!force && active && cont.contains(active)) return;
+            window.g_lastPerQtyKey = key;
+            cont.innerHTML =
+                '<div style="font-size:0.75rem; font-weight:600; color:#fbbf24; margin-bottom:4px;">Marža za vsako količino posebej (%) <span style="font-weight:400; color:#94a3b8;">(prazno = privzeta)</span></div>' +
+                '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:6px;">' +
+                qtys.map((q, idx) => {
+                    const v = (window.g_perQtyMargins && window.g_perQtyMargins[String(idx)] !== undefined) ? window.g_perQtyMargins[String(idx)] : '';
+                    const lbl = q.toLocaleString('sl-SI');
+                    return '<label style="display:flex; flex-direction:column; gap:2px; font-size:0.72rem; color:#cbd5e1; margin:0;">' +
+                        '<span>' + lbl + ' kos</span>' +
+                        '<input type="number" step="1" class="per-qty-margin-input" data-qty-idx="' + idx + '" value="' + String(v).replace(/"/g, '&quot;') + '" placeholder="' + String(baseVal).replace(/"/g, '&quot;') + '" ' +
+                        'oninput="window.g_perQtyMargins[\'' + idx + '\']=this.value;" ' +
+                        'onchange="window.g_perQtyMargins[\'' + idx + '\']=this.value; if(typeof calculatePrice===\'function\') calculatePrice();">' +
+                        '</label>';
+                }).join('') +
+                '</div>';
+        };
+
+        document.addEventListener('input', function(e) {
+            if (e.target && (e.target.id === 'quantity' || e.target.id === 'calc-margin')) {
+                window.renderPerQtyMarginInputs(false);
+            }
+        });
+        document.addEventListener('change', function(e) {
+            if (e.target && (e.target.id === 'quantity' || e.target.id === 'calc-margin')) {
+                window.renderPerQtyMarginInputs(false);
+            }
+        });
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() { window.renderPerQtyMarginInputs(true); });
+        } else {
+            setTimeout(function() { window.renderPerQtyMarginInputs(true); }, 50);
+        }
+        // === END PER-QUANTITY MARGIN SUPPORT ===
+
+        // === DN QUANTITY PICKER (MULTI-QUANTITY QUOTES) ===
+        window.g_selectedDnQtyIndex = null;
+        window.g_dnPickerBypass = false;
+
+        window.closeDnQtyPicker = function() {
+            const ov = document.getElementById('dn-qty-picker-overlay');
+            if (ov) ov.remove();
+        };
+
+        window.runDnWithSelectedQty = function(origFn, idx, qtys) {
+            const qEl = document.getElementById('quantity');
+            if (!qEl || idx < 0 || idx >= qtys.length) return;
+            const prevQtyVal = qEl.value;
+            const prevMargins = Object.assign({}, window.g_perQtyMargins || {});
+            const prevMarginBase = document.getElementById('calc-margin')?.value ?? '0';
+            const selectedMarginRaw = (prevMargins[String(idx)] !== undefined && String(prevMargins[String(idx)]).trim() !== '')
+                ? String(prevMargins[String(idx)])
+                : String(prevMarginBase);
+            const marginEl = document.getElementById('calc-margin');
+
+            // If user picked a different quantity (or saved editedWorkOrderHTML is for another qty), regenerate fresh DN
+            if (typeof g_editedWorkOrderHTML !== 'undefined' && g_editedWorkOrderHTML) {
+                const chosenNum = qtys[idx];
+                const chosenPlain = String(chosenNum);
+                const chosenFmt = chosenNum.toLocaleString('sl-SI');
+                const matchesChosen = g_editedWorkOrderHTML.includes(chosenFmt + ' kos') ||
+                    g_editedWorkOrderHTML.includes(chosenPlain + ' kos') ||
+                    g_editedWorkOrderHTML.includes(chosenFmt + ' kom') ||
+                    g_editedWorkOrderHTML.includes(chosenPlain + ' kom');
+                if ((window.g_selectedDnQtyIndex !== null && window.g_selectedDnQtyIndex !== idx) || !matchesChosen) {
+                    g_editedWorkOrderHTML = '';
+                }
+            }
+            window.g_selectedDnQtyIndex = idx;
+
+            try {
+                window.g_dnPickerBypass = true;
+                window.g_suppressBasketAutoSync = true;
+                qEl.value = String(qtys[idx]);
+                window.g_perQtyMargins = { '0': selectedMarginRaw };
+                window.g_currentQtyIndex = 0;
+                if (marginEl) marginEl.value = selectedMarginRaw;
+                if (typeof calculatePrice === 'function') calculatePrice();
+                origFn();
+            } finally {
+                qEl.value = prevQtyVal;
+                window.g_perQtyMargins = prevMargins;
+                window.g_currentQtyIndex = undefined;
+                if (marginEl) marginEl.value = prevMarginBase;
+                window.g_suppressBasketAutoSync = false;
+                window.g_dnPickerBypass = false;
+                if (typeof calculatePrice === 'function') calculatePrice();
+                if (typeof window.renderPerQtyMarginInputs === 'function') window.renderPerQtyMarginInputs(false);
+            }
+        };
+
+        window.openDnQtyPicker = function(origFn, qtys) {
+            window.closeDnQtyPicker();
+            const ov = document.createElement('div');
+            ov.id = 'dn-qty-picker-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.72);backdrop-filter:blur(4px);z-index:999999;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+            const card = document.createElement('div');
+            card.style.cssText = 'background:#0f172a;border:1px solid #334155;border-radius:14px;padding:22px 24px;max-width:480px;width:100%;color:#f1f5f9;box-shadow:0 24px 48px rgba(0,0,0,0.55);font-family:system-ui,-apple-system,sans-serif;';
+
+            const title = document.createElement('div');
+            title.style.cssText = 'font-size:1.1rem;font-weight:700;margin-bottom:6px;color:#fbbf24;';
+            title.textContent = 'Katero količino je stranka naročila?';
+
+            const sub = document.createElement('div');
+            sub.style.cssText = 'font-size:0.85rem;color:#94a3b8;margin-bottom:16px;';
+            sub.textContent = 'Ponudba ostane nespremenjena. Delovni nalog se izdela samo za izbrano količino (z njeno maržo).';
+
+            const btnWrap = document.createElement('div');
+            btnWrap.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px;margin-bottom:16px;';
+
+            qtys.forEach((q, idx) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'dn-qty-picker-btn';
+                b.dataset.qtyIdx = String(idx);
+                const effM = (typeof window.getEffectiveMargin === 'function') ? window.getEffectiveMargin(idx) : 0;
+                const isLast = (window.g_selectedDnQtyIndex === idx);
+                b.style.cssText = 'padding:12px 10px;border-radius:10px;border:1px solid ' + (isLast ? '#fbbf24' : '#475569') + ';background:' + (isLast ? 'rgba(251,191,36,0.16)' : '#1e293b') + ';color:#f8fafc;cursor:pointer;font-weight:700;font-size:0.95rem;transition:all .15s;';
+                b.innerHTML = q.toLocaleString('sl-SI') + ' kos' + (effM ? '<div style="font-size:0.72rem;font-weight:500;color:#fbbf24;margin-top:2px;">marža ' + effM + '%</div>' : '');
+                b.onclick = function() {
+                    window.closeDnQtyPicker();
+                    window.runDnWithSelectedQty(origFn, idx, qtys);
+                };
+                btnWrap.appendChild(b);
+            });
+
+            const footer = document.createElement('div');
+            footer.style.cssText = 'display:flex;justify-content:flex-end;';
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.textContent = 'Prekliči';
+            cancel.style.cssText = 'padding:8px 14px;border-radius:8px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;font-size:0.85rem;';
+            cancel.onclick = window.closeDnQtyPicker;
+            footer.appendChild(cancel);
+
+            card.appendChild(title);
+            card.appendChild(sub);
+            card.appendChild(btnWrap);
+            card.appendChild(footer);
+            ov.appendChild(card);
+            ov.addEventListener('click', function(e) { if (e.target === ov) window.closeDnQtyPicker(); });
+            document.body.appendChild(ov);
+        };
+
+        function wrapDnFunctionsForPicker() {
+            ['printWorkOrder'].forEach(fnName => {
+                const orig = window[fnName];
+                if (typeof orig !== 'function' || orig._dnQtyPickerWrapped) return;
+                const wrapped = function() {
+                    if (window.g_dnPickerBypass) return orig.apply(this, arguments);
+                    const qEl = document.getElementById('quantity');
+                    const raw = (qEl && qEl.value) ? qEl.value : '';
+                    const qtys = raw.split(',').map(s => parseFloat(s.trim().replace(/\./g, ''))).filter(n => !isNaN(n) && n > 0);
+                    if (qtys.length <= 1) return orig.apply(this, arguments);
+                    window.openDnQtyPicker(orig.bind(this), qtys);
+                };
+                wrapped._dnQtyPickerWrapped = true;
+                window[fnName] = wrapped;
+            });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() { setTimeout(wrapDnFunctionsForPicker, 0); });
+        } else {
+            setTimeout(wrapDnFunctionsForPicker, 0);
+        }
+        // === END DN QUANTITY PICKER ===
+
+</script>
 </body>
 
 </html>

@@ -233,3 +233,44 @@ def test_pola_basket_preserves_edited_dn_per_item(app_page):
     assert "DN_HEADER_A_1972" in stored["a"]
     assert "DN_HEADER_B_1973" in stored["b"]
 
+
+def test_pola_per_quantity_margins(app_page):
+    """POLA: multiple quantities reveal per-qty margin inputs and apply each margin separately."""
+    pola = switch_main_tab(app_page, "pola")
+    click_calc_tab(pola, "btn-calc-tab-vse")
+
+    set_input_value(pola, "#width", "210")
+    set_input_value(pola, "#height", "297")
+    set_input_value(pola, "#quantity", "500, 1000")
+    set_input_value(pola, "#calc-paper-weight", "135")
+    set_input_value(pola, "#calc-paper-price", "1200")
+    set_input_value(pola, "#calc-margin", "0")
+
+    body = pola.locator("body")
+    body.evaluate("() => window.renderPerQtyMarginInputs(true)")
+    expect(pola.locator("#per-qty-margin-container")).to_be_visible()
+    inputs = pola.locator("#per-qty-margin-container .per-qty-margin-input")
+    expect(inputs).to_have_count(2)
+
+    base_0 = body.evaluate("() => calculateForSingleQty(500, undefined, undefined, undefined, 500, 0).totalPrice")
+    base_1 = body.evaluate("() => calculateForSingleQty(1000, undefined, undefined, undefined, 1000, 1).totalPrice")
+
+    inputs.nth(0).fill("10")
+    inputs.nth(0).dispatch_event("change")
+    inputs.nth(1).fill("30")
+    inputs.nth(1).dispatch_event("change")
+
+    assert body.evaluate("() => window.getEffectiveMargin(0)") == 10
+    assert body.evaluate("() => window.getEffectiveMargin(1)") == 30
+
+    m_0 = body.evaluate("() => calculateForSingleQty(500, undefined, undefined, undefined, 500, 0).totalPrice")
+    m_1 = body.evaluate("() => calculateForSingleQty(1000, undefined, undefined, undefined, 1000, 1).totalPrice")
+    assert m_0 > base_0
+    assert m_1 > base_1
+    assert (m_1 / base_1) > (m_0 / base_0)
+
+    # Single quantity hides per-qty container again
+    set_input_value(pola, "#quantity", "500")
+    body.evaluate("() => window.renderPerQtyMarginInputs(true)")
+    expect(pola.locator("#per-qty-margin-container")).to_be_hidden()
+
