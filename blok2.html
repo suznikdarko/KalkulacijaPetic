@@ -12872,7 +12872,29 @@
                         if (area) {
                             const sync = () => {
                                 if (window.opener && !window.opener.closed) {
-                                    window.opener.g_editedWorkOrderHTML = area.innerHTML;
+                                    const op = window.opener;
+                                op.g_editedWorkOrderHTML = area.innerHTML;
+                                try {
+                                    const bList = op.quoteBasket || (typeof op.g_quoteBasket !== 'undefined' ? op.g_quoteBasket : null);
+                                    if (Array.isArray(bList) && bList.length > 0) {
+                                        const activeId = op.g_activeBasketItemId || op.activeBasketItemId;
+                                        let targetItem = null;
+                                        if (activeId !== undefined && activeId !== null && activeId !== '') {
+                                            targetItem = bList.find(it => String(it.id) === String(activeId));
+                                        }
+                                        if (!targetItem) {
+                                            targetItem = bList.find(it => it && it.isSelected);
+                                        }
+                                        if (targetItem) {
+                                            if (!targetItem.snapshot) targetItem.snapshot = {};
+                                            targetItem.snapshot.editedWorkOrderHTML = area.innerHTML;
+                                            if (typeof op.saveBasket === 'function') op.saveBasket();
+                                            if (typeof op.saveBasketToLocalStorage === 'function') op.saveBasketToLocalStorage();
+                                            if (typeof op.updateBasketUI === 'function') op.updateBasketUI();
+                                        }
+                                    }
+                                    if (typeof op.saveDraftToLocalStorage === 'function') op.saveDraftToLocalStorage();
+                                } catch (_e) {}
                                 }
                             };
                             area.addEventListener('click', function(e) {
