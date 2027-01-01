@@ -165,10 +165,37 @@ def test_pola_finishing_folded_format_margin_and_basket(app_page):
     pola.locator('.sticky-footer button[onclick*="addToBasket"]').last.click()
     expect(pola.locator("#basket-items-list")).to_contain_text("Letak Test A4")
 
+    # Set item-specific fields that Nova postavka must clear while keeping header fields
+    set_input_value(pola, "#calc-customer", "LIVARTIS d.o.o.")
+    set_input_value(pola, "#calc-quote-number", "1575/26 II")
+    set_input_value(pola, "#calc-margin", "25")
+    set_checkbox(pola, "#calc-minus-price", True)
+    set_checkbox(pola, "#f-cilinder-zleb", True)
+    set_input_value(pola, "#f-uv-extra-waste", "40")
+    set_input_value(pola, "#f-zasek-grafotehna-price", "95")
+    set_input_value(pola, "#calc-notes", "Opomba prejšnje postavke")
+    set_input_value(pola, "#calc-dn-number", "1972/26")
+    set_input_value(pola, "#calc-dn-packaging", "v škatle")
+    set_checkbox(pola, "#calc-dn-urgent", True)
+
     app_page.on("dialog", lambda d: d.accept())
     pola.locator("#btn-new-item-same-quote-inline").click()
     expect(pola.locator("#calc-project-name")).to_have_value("")
     expect(pola.locator("#quantity")).to_have_value("")
+    expect(pola.locator("#calc-margin")).to_have_value("0")
+    expect(pola.locator("#calc-minus-price")).not_to_be_checked()
+    expect(pola.locator("#f-cilinder-zleb")).not_to_be_checked()
+    expect(pola.locator("#f-uv-extra-waste")).to_have_value("")
+    expect(pola.locator("#f-zasek-grafotehna-price")).to_have_value("")
+    expect(pola.locator("#calc-notes")).to_have_value("")
+    expect(pola.locator("#calc-dn-number")).to_have_value("")
+    expect(pola.locator("#calc-dn-packaging")).to_have_value("")
+    expect(pola.locator("#calc-dn-urgent")).not_to_be_checked()
+    # Quote header stays preserved
+    expect(pola.locator("#calc-customer")).to_have_value("LIVARTIS d.o.o.")
+    expect(pola.locator("#calc-quote-number")).to_have_value("1575/26 II")
+    assert pola.locator("body").evaluate("() => Object.keys(window.g_perQtyMargins || {}).length") == 0
+    assert pola.locator("body").evaluate("() => window.g_selectedDnQtyIndex") is None
 
 
 def test_pola_basket_preserves_edited_dn_per_item(app_page):

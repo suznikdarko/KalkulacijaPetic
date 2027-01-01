@@ -101,3 +101,30 @@ def test_dn_qty_picker_modal_and_restore(app_page, tab, qty_selector, dn_fn):
     assert body.evaluate("() => typeof window.openDnQtyPicker === 'function'") is True
     assert body.evaluate(f"() => !!(window.{dn_fn} && window.{dn_fn}._dnQtyPickerWrapped)") is True
 
+
+@pytest.mark.parametrize("tab", ["brosura", "blok", "etikete", "kuverte", "tenovis"])
+def test_nova_postavka_clears_margin_and_dn_fields(app_page, tab):
+    """Nova postavka must clear margin, per-qty margins, minus-price, notes, and item DN fields."""
+    frame = switch_main_tab(app_page, tab)
+    body = frame.locator("body")
+    body.evaluate("""() => {
+        const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        const setC = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
+        setV('calc-margin', '25');
+        setC('calc-minus-price', true);
+        setV('calc-notes', 'Stara opomba');
+        setV('calc-dn-number', '1999/26');
+        setV('calc-dn-packaging', 'v škatle');
+        setC('calc-dn-urgent', true);
+        if (typeof window.setPerQtyMargins === 'function') window.setPerQtyMargins({ '0': '10', '1': '20' });
+        window.g_selectedDnQtyIndex = 1;
+    }""")
+    app_page.on("dialog", lambda d: d.accept())
+    body.evaluate("() => clearForNextItemInSameQuote()")
+    assert frame.locator("#calc-margin").input_value() == "0"
+    assert body.evaluate("() => Object.keys(window.g_perQtyMargins || {}).length") == 0
+    assert body.evaluate("() => window.g_selectedDnQtyIndex") is None
+    assert body.evaluate("() => { const el = document.getElementById('calc-dn-number'); return el ? el.value : ''; }") == ""
+    assert body.evaluate("() => { const el = document.getElementById('calc-notes'); return el ? el.value : ''; }") == ""
+    assert body.evaluate("() => { const el = document.getElementById('calc-dn-urgent'); return el ? el.checked : false; }") is False
+
