@@ -576,6 +576,13 @@
                     <input type="file" id="pdf-file-input" accept=".pdf,.xlsx,.xls,.docx,.doc,.jpg,.jpeg,.png,.webp" multiple style="display:none;" onchange="handlePdfFileUpload(event)">
                     <div id="attached-pdfs-container" style="display:inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;"></div>
                     <div id="attached-pdf-badge" style="display:none;"></div>
+                    <div id="header-basket-notice" style="display: none; align-items: center; gap: 6px; background: rgba(245, 158, 11, 0.18); border: 1px solid #f59e0b; border-radius: 8px; padding: 4px 10px; font-size: 0.8rem; color: #fcd34d; font-weight: 700; box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);">
+                        <span onclick="const bc = document.getElementById('basket-container'); if(bc){ bc.scrollIntoView({behavior:'smooth', block:'center'}); }" style="cursor: pointer; display: inline-flex; align-items: center; gap: 5px;" title="Klikni za ogled košarice">
+                            <span>⚠️ 🛒</span>
+                            <span id="header-basket-notice-text">V košarici: 0</span>
+                        </span>
+                        <button type="button" onclick="clearBasket()" style="background: rgba(239, 68, 68, 0.28); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.6); border-radius: 4px; padding: 1px 6px; cursor: pointer; font-size: 0.72rem; font-weight: 700;" title="Izprazni košarico">✕</button>
+                    </div>
                 </div>
             </div>
             <div class="header-group" style="grid-column: span 3;">
@@ -600,6 +607,10 @@
                 <div>
                     <label for="calc-quote-number">Številka ponudbe</label>
                     <input type="text" id="calc-quote-number" placeholder="">
+                </div>
+                <div>
+                    <label for="calc-customer-ref">Povpraševanje / Naročilo stranke</label>
+                    <input type="text" id="calc-customer-ref" placeholder="npr. Preisanfrage zu 0148_26_03442">
                 </div>
                 <input type="hidden" id="calc-customer-code" value="">
                 <input type="hidden" id="calc-cust-id" value="">
@@ -631,7 +642,7 @@
                     <input type="text" id="calc-dn-deadline" placeholder="">
                 </div>
                 <div style="display:flex; align-items:center; gap: 0.5rem; margin-top: 5px;">
-                    <input type="checkbox" id="calc-dn-urgent" onchange="g_editedWorkOrderHTML = ''; calculatePrice()"
+                    <input type="checkbox" id="calc-dn-urgent" onchange="calculatePrice()"
                         style="width:auto; height:auto;">
                     <label for="calc-dn-urgent" style="color: #ef4444; font-weight: bold; margin:0;">NUJNO!</label>
                 </div>
@@ -652,7 +663,7 @@
                 <div style="margin-top: 10px;">
                     <label for="calc-order-type">Tip naročila</label>
                     <select id="calc-order-type"
-                        onchange="g_editedQuoteHTML=''; g_editedQuoteATHTML=''; g_editedWorkOrderHTML=''; calculatePrice();"
+                        onchange="g_editedQuoteHTML=''; g_editedQuoteATHTML=''; calculatePrice();"
                         style="width: 100%; border-radius: 6px; padding: 6px; font-size: 11pt; background: #475569; color: white; border: 1px solid var(--glass-border);">
                         <option value=""></option>
                         <option value="NOVO">NOVO</option>
@@ -675,7 +686,7 @@
                     <label for="calc-delivery-address">Naslov za dostavo</label>
                     <textarea id="calc-delivery-address" placeholder="" rows="2"
                         style="font-family: Inter, sans-serif; resize: vertical;"
-                        oninput="g_editedQuoteHTML=''; g_editedQuoteATHTML=''; g_editedWorkOrderHTML='';"></textarea>
+                        oninput="g_editedQuoteHTML=''; g_editedQuoteATHTML='';"></textarea>
                 </div>
                 <div class="header-group" style="grid-column: span 2;">
                     <label for="calc-cust-email">E-mail stranke</label>
@@ -840,7 +851,7 @@
                     <label>Osnovni format (Š x V)</label>
                     <div style="display: flex; gap: 0.5rem; align-items: center;">
                         <select id="calc-source-presets"
-                            onchange="if(this.value){ const parts = this.value.split('x'); document.getElementById('calc-source-w').value = parts[0]; document.getElementById('calc-source-h').value = parts[1]; document.getElementById('items-per-sheet').value = ''; if(typeof filterAvailableFormats === 'function') filterAvailableFormats(); calculate(); }"
+                            onchange="onSourcePresetChange(this.value);"
                             style="flex: 1.5; background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; font-size: 0.8rem; padding: 0.5rem; color: #fff; border-radius: 8px;">
                             <option value="">Format...</option>
                             <option value="1000x700">1000 x 700</option>
@@ -855,12 +866,13 @@
                             <option value="640x450">640 x 450</option>
                             <option value="700x1060">700 x 1060</option>
                             <option value="598x498">598 x 498</option>
+                            <option value="custom">Po meri (vpis Š × V)...</option>
                         </select>
                         <input type="number" id="calc-source-w" value="" placeholder="Š" style="flex: 1;"
-                            oninput="filterAvailableFormats(); calculate();">
+                            oninput="onCustomSourceInput();">
                         <span style="color:var(--text-muted);">x</span>
                         <input type="number" id="calc-source-h" value="" placeholder="V" style="flex: 1;"
-                            oninput="filterAvailableFormats(); calculate();">
+                            oninput="onCustomSourceInput();">
                     </div>
                 </div>
                 <div style="flex: 0 0 100px;">
@@ -875,6 +887,7 @@
                         <select id="machine-format"
                             onchange="document.getElementById('items-per-sheet').value=''; if(typeof filterAvailableFormats === 'function') filterAvailableFormats(); calculate();">
                             <option value="auto">Samodejno (B2 max)</option>
+                            <option value="custom">Po meri (osnovni format)</option>
                             <option value="B1">B1 (1000 x 700 mm)</option>
                             <option value="A1">A1 (841 x 594 mm)</option>
                             <option value="900x640">900x640 (900 x 640 mm)</option>
@@ -1073,8 +1086,8 @@
                     <div class="stat-card full-width"
                         style="margin-top: 5px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);">
                         <input type="text" id="calc-ordered-sheets" placeholder="Naročene osnovne pole..."
-                            oninput="g_editedWorkOrderHTML = ''; calculatePrice()"
-                            onchange="g_editedWorkOrderHTML = ''; calculatePrice()"
+                            oninput="calculatePrice()"
+                            onchange="calculatePrice()"
                             style="width: 100%; text-align: center; font-size: 1.25rem; font-weight: bold; border: none; background: transparent; padding: 5px; color: #ffffff;">
                         <div class="label" style="text-align: center;">Naročeno število osnovnih pol (za razrez)</div>
 
@@ -1095,8 +1108,8 @@
                     <div class="stat-card full-width"
                         style="margin-top: 5px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3);">
                         <input type="number" id="calc-given-sheets" placeholder="Vpiši dodatek..."
-                            oninput="g_editedWorkOrderHTML = ''; calculatePrice()"
-                            onchange="g_editedWorkOrderHTML = ''; calculatePrice()"
+                            oninput="calculatePrice()"
+                            onchange="calculatePrice()"
                             style="width: 100%; text-align: center; font-size: 1.25rem; font-weight: bold; border: none; background: transparent; padding: 5px; color: #ffffff;">
                         <div class="label" style="text-align: center;">Dodatne pole tiskarju (samo za nalog)</div>
                     </div>
@@ -1125,12 +1138,11 @@
                         <div id="basket-quote-subtext" style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;"></div>
                     </div>
                     <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                        <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; color: #cbd5e1; cursor: pointer; background: rgba(15, 23, 42, 0.45); padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.25);" title="Ko je vklopljeno, se spremembe naložene postavke samodejno shranijo v košarico">
-                            <input type="checkbox" id="basket-auto-update-toggle" checked onchange="toggleBasketAutoUpdate(this.checked)" style="margin: 0; width: auto; height: auto; cursor: pointer; accent-color: #10b981;">
-                            Samodejno shrani
-                        </label>
                         <button type="button" id="btn-basket-update-inline" onclick="updateActiveBasketItem()" style="display: none; background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer;" title="Ročno posodobi trenutno naloženo postavko v košarici">
                             💾 Posodobi
+                        </button>
+                        <button type="button" id="btn-new-item-same-quote-inline" onclick="clearForNextItemInSameQuote()" style="background: rgba(14, 165, 233, 0.2); border: 1px solid #0ea5e9; color: #7dd3fc; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer;" title="Počisti parametre izdelka (papir, format, dimenzije, naklado, dodelavo...) za vnos nove postavke pod isto številko ponudbe">
+                            ➕ Nova postavka
                         </button>
                         <button type="button" onclick="toggleProjectsDropdown()" style="background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; color: #93c5fd; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer;" title="Preklopi med drugimi shranjenimi ponudbami">
                             📂 Druge ponudbe
@@ -1358,8 +1370,8 @@
                         <div class="form-group">
                             <label>Dodatek na mutacijo (pol)</label>
                             <input type="text" id="calc-mut-dodatek" placeholder=""
-                                oninput="g_editedWorkOrderHTML = ''; calculatePrice()"
-                                onchange="g_editedWorkOrderHTML = ''; calculatePrice()">
+                                oninput="calculatePrice()"
+                                onchange="calculatePrice()">
                         </div>
                         <div id="calc-mut-warning"
                             style="display: none; margin-top: 5px; padding: 8px 12px; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; border-radius: 6px; color: #fca5a5; font-size: 0.85rem; font-weight: bold;">
@@ -1748,6 +1760,21 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- Trda vezava tuja usluga -->
+                            <div class="finish-item" id="row-finish-trdavezava">
+                                <label style="display:flex; align-items:center; gap:0.5rem; font-weight:bold; margin: 0;">
+                                    <input type="checkbox" id="f-trdavezava-active" onchange="toggleFinishRow('trdavezava')">
+                                    Trda vezava (tuja)
+                                </label>
+                                <div class="form-group" style="margin:0;">
+                                    <label><small>Priprava (€)</small></label>
+                                    <input type="number" id="f-trdavezava-prep" value="0.00" step="0.01" onchange="calculatePrice()">
+                                </div>
+                                <div class="form-group" style="margin:0;">
+                                    <label><small>Cena/kos (€)</small></label>
+                                    <input type="number" id="f-trdavezava-kos" value="0.00" step="0.01" onchange="calculatePrice()">
+                                </div>
+                            </div>
                             <!-- UV tuja usluga -->
                             <div class="finish-item" id="row-finish-uv">
                                 <label style="display:flex; align-items:center; gap:0.5rem; font-weight:bold; margin: 0;">
@@ -2000,6 +2027,7 @@
                         <div class="form-group" style="margin:0; flex: 1;">
                             <label style="font-weight:bold;">RVC / Marža (%)</label>
                             <input type="number" id="calc-margin" value="0" step="1" onchange="calculatePrice()">
+                            <div id="per-qty-margin-container" style="display:none; margin-top:6px;"></div>
                         </div>
                         <div class="form-group" style="margin:0; flex: 1;">
                             <label
@@ -2083,6 +2111,11 @@
                 style="display: none; margin: 0; width: auto; background: #10b981; padding: 0.6rem 1.35rem; font-size:1rem; font-weight: bold; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);"
                 title="Shrani spremembe v trenutno naloženo postavko košarice">
                 💾 POSODOBI
+            </button>
+            <button class="calculate-btn" type="button" onclick="clearForNextItemInSameQuote()"
+                style="margin: 0; width: auto; background: #0ea5e9; padding: 0.6rem 1.2rem; font-size:1rem; font-weight: bold; box-shadow: 0 4px 15px rgba(14, 165, 233, 0.4);"
+                title="Počisti parametre izdelka (papir, format, dimenzije, naklado, dodelavo...), številka ponudbe, stranka in košarica pa ostanejo">
+                ➕ NOVA POSTAVKA
             </button>
             <button class="calculate-btn" onclick="printQuote()" id="btn-open-quote"
                 style="margin: 0; width: auto; background: #3b82f6; padding: 0.6rem 1.5rem; font-size:1rem; font-weight: bold; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);"
@@ -2218,7 +2251,6 @@
                 g_editedQuoteATHTML = '';
                 g_editedQuoteHTML = '';
                 g_editedQuoteATHTML = '';
-                g_editedWorkOrderHTML = '';
                 if (typeof updateCustomDocsPreview === 'function') updateCustomDocsPreview();
             }
         });
@@ -2229,7 +2261,6 @@
                 g_editedQuoteATHTML = '';
                 g_editedQuoteHTML = '';
                 g_editedQuoteATHTML = '';
-                g_editedWorkOrderHTML = '';
                 if (typeof updateCustomDocsPreview === 'function') updateCustomDocsPreview();
             }
         });
@@ -2381,13 +2412,14 @@
         // Osvežuj predogled vsako sekundo (ker se podatki urejajo v drugem oknu)
         setInterval(updateCustomDocsPreview, 1000);
         var g_activeBasketItemId = null;
-        var g_basketAutoUpdate = localStorage.getItem('petric_basket_auto_update') !== 'false';
+        var g_basketAutoUpdate = false;
         var g_basketSyncTimer = null;
         var g_basketStatusTimer = null;
         window.g_suppressBasketAutoSync = false;
 
         let quoteBasket = [];
         try {
+            if (window === window.top) localStorage.removeItem('petric_quote_basket');
             const savedBasket = localStorage.getItem('petric_quote_basket');
             if (savedBasket) quoteBasket = JSON.parse(savedBasket) || [];
         } catch(e) { quoteBasket = []; }
@@ -2455,6 +2487,7 @@
             }
             if (isChecked('f-tool-active')) list.push('Orodje');
             if (isChecked('f-zasek-grafotehna-active')) list.push('Grafotehna');
+            if (isChecked('f-trdavezava-active')) list.push('Trda vezava (tuja)');
             if (isChecked('f-uv-active')) {
                 const uvSidesEl = document.getElementById('f-uv-sides');
                 const uvSides = uvSidesEl ? uvSidesEl.value : '1/0';
@@ -2495,6 +2528,7 @@
                 custEmail: gv('calc-cust-email'),
                 custId: gv('calc-cust-id'),
                 quoteNum: gv('calc-quote-number'),
+                customerRef: gv('calc-customer-ref'),
                 dnNum: gv('calc-dn-number'),
                 dnOld: gv('calc-dn-old'),
                 deadline: gv('calc-dn-deadline'),
@@ -2583,6 +2617,7 @@
                     isSV: gc('calc-is-sv'),
                     commercial: gv('calc-commercial'),
                     margin: gv('calc-margin'),
+                        perQtyMargins: (window.g_perQtyMargins || {}),
                     itemsPerSheet: gv('items-per-sheet'),
                     itemOrientation: gv('item-orientation'),
                     minusPrice: gc('calc-minus-price'),
@@ -2602,6 +2637,7 @@
                         tool: { active: gc('f-tool-active'), cost: gv('f-tool-cost') },
                         zasekGrafotehna: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
                         zasek: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
+                        trdaVezava: { active: gc('f-trdavezava-active'), prep: gv('f-trdavezava-prep'), kos: gv('f-trdavezava-kos') },
                         uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
                         uv2: { active: gc('f-uv2-active'), prep: gv('f-uv2-prep'), per1000: gv('f-uv2-per1000'), sides: gv('f-uv2-sides'), type: gv('f-uv2-type'), format: gv('f-uv2-format'), extraWaste: gv('f-uv2-extra-waste') },
                         personalization: { active: gc('f-personalization-active'), sides: gv('f-personalization-sides'), price: gv('f-personalization-price'), qty: gv('f-personalization-qty'), split: gv('f-personalization-split') },
@@ -2704,6 +2740,28 @@
             }
         }
 
+        window.saveEditedWorkOrderToActiveBasketItem = function(html) {
+            try {
+                g_editedWorkOrderHTML = (html !== undefined && html !== null) ? String(html) : '';
+                if (typeof quoteBasket !== 'undefined' && Array.isArray(quoteBasket) && quoteBasket.length > 0) {
+                    let targetItem = null;
+                    if (g_activeBasketItemId !== undefined && g_activeBasketItemId !== null && g_activeBasketItemId !== '') {
+                        targetItem = quoteBasket.find(it => String(it.id) === String(g_activeBasketItemId));
+                    }
+                    if (!targetItem) {
+                        targetItem = quoteBasket.find(it => it && it.isSelected);
+                    }
+                    if (targetItem) {
+                        if (!targetItem.snapshot) targetItem.snapshot = {};
+                        targetItem.snapshot.editedWorkOrderHTML = g_editedWorkOrderHTML;
+                        try { localStorage.setItem('petric_quote_basket', JSON.stringify(quoteBasket)); } catch (_lsErr) {}
+                        return true;
+                    }
+                }
+            } catch (_e) {}
+            return false;
+        };
+
         function loadBasketCalculation(id) {
             try {
                 var item = quoteBasket.find(x => x.id === id);
@@ -2726,6 +2784,13 @@
                 }
 
                 if (g_basketSyncTimer) { clearTimeout(g_basketSyncTimer); g_basketSyncTimer = null; }
+                if (g_activeBasketItemId !== null && String(g_activeBasketItemId) !== String(id)) {
+                    const prevIdx = quoteBasket.findIndex(x => String(x.id) === String(g_activeBasketItemId));
+                    if (prevIdx !== -1 && g_editedWorkOrderHTML) {
+                        if (!quoteBasket[prevIdx].snapshot) quoteBasket[prevIdx].snapshot = {};
+                        quoteBasket[prevIdx].snapshot.editedWorkOrderHTML = g_editedWorkOrderHTML;
+                    }
+                }
                 g_activeBasketItemId = id;
 
                 quoteBasket.forEach(it => {
@@ -2780,7 +2845,9 @@
 
                 g_editedQuoteHTML = '';
                 g_editedQuoteATHTML = '';
-                g_editedWorkOrderHTML = '';
+                if (!(item.snapshot && item.snapshot.inputs)) {
+                    g_editedWorkOrderHTML = (item.snapshot && item.snapshot.editedWorkOrderHTML) ? item.snapshot.editedWorkOrderHTML : '';
+                }
                 if (typeof calculatePrice === 'function') calculatePrice();
                 else if (typeof calculate === 'function') calculate();
                 if (typeof updateCustomDocsPreview === 'function') updateCustomDocsPreview();
@@ -2876,21 +2943,12 @@
             return true;
         }
         function scheduleBasketAutoSync() {
-            if (window.g_loadingProject || window.g_suppressBasketAutoSync) return;
-            if (!g_basketAutoUpdate || g_activeBasketItemId === null) return;
-            if (!quoteBasket.some(x => x.id === g_activeBasketItemId)) return;
-            if (g_basketSyncTimer) clearTimeout(g_basketSyncTimer);
-            g_basketSyncTimer = setTimeout(() => {
-                g_basketSyncTimer = null;
-                syncActiveBasketItem(true);
-            }, 120);
+            // Onemogočeno: shranjene postavke v košarici se ne prepisujejo samodejno
+            return;
         }
         function flushBasketAutoSync() {
-            if (window.g_loadingProject || window.g_suppressBasketAutoSync) return;
-            if (g_activeBasketItemId === null) return;
-            if (g_basketSyncTimer || g_basketAutoUpdate) {
-                syncActiveBasketItem(true);
-            }
+            if (g_basketSyncTimer) { clearTimeout(g_basketSyncTimer); g_basketSyncTimer = null; }
+            return;
         }
         function toggleBasketAutoUpdate(enabled) {
             g_basketAutoUpdate = !!enabled;
@@ -2981,6 +3039,172 @@
                 renderBasket();
             }
         }
+        function clearForNextItemInSameQuote() {
+            const nameVal = (document.getElementById('calc-project-name')?.value || '').trim();
+            const hasActiveItem = g_activeBasketItemId !== null && quoteBasket.some(x => x.id === g_activeBasketItemId);
+            const msg = (!hasActiveItem && nameVal)
+                ? `Počistim parametre trenutnega izdelka (papir, format, dimenzije, naklado, dodelavo ...) za vnos nove postavke?\n\nŠtevilka ponudbe, stranka, glava in košarica ostanejo ohranjeni.\n\n(Opomba: Če "${nameVal}" še ni v košarici, kliknite Prekliči in najprej 🛒 KOŠARICA.)`
+                : `Počistim parametre trenutnega izdelka (papir, format, dimenzije, naklado, dodelavo ...) za vnos nove postavke?\n\nŠtevilka ponudbe, stranka, glava in košarica ostanejo ohranjeni.`;
+            if (!confirm(msg)) return;
+
+            window.g_suppressBasketAutoSync = true;
+            try {
+                // Odklopi trenutno naloženo postavko košarice, da se prejšnja ne prepiše
+                if (g_basketSyncTimer) { clearTimeout(g_basketSyncTimer); g_basketSyncTimer = null; }
+                g_activeBasketItemId = null;
+
+                const setVal = (id, val) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.value = val;
+                    if (typeof updateInputStyles === 'function') updateInputStyles(el);
+                };
+                const setChk = (id, checked) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.checked = !!checked;
+                };
+
+                // Izdelek in dimenzije
+                setVal('calc-project-name', '');
+                setVal('calc-product-code', '');
+                setVal('calc-material-desc', '');
+                setVal('calc-product-shape', 'rect');
+                if (typeof syncProductShapeUI === 'function') syncProductShapeUI('rect', false);
+                setVal('width', '');
+                setVal('height', '');
+                setVal('round-diameter', '');
+                setVal('folded-width', '');
+                setVal('folded-height', '');
+                setVal('bleed', '2');
+                setVal('gripper', '10');
+                setVal('quantity', '');
+                setVal('ordered-quantity', '');
+                setVal('items-per-sheet', '0');
+
+                // Osnovna pola, format in tisk
+                setVal('calc-source-presets', '');
+                setVal('calc-source-w', '');
+                setVal('calc-source-h', '');
+                setVal('calc-source-yield', '2');
+                setVal('machine-format', 'auto');
+                setVal('item-orientation', 'auto');
+                setVal('calc-machine-passes', 'auto');
+                setVal('calc-color-front', '0');
+                setVal('calc-color-back', '0');
+                setChk('calc-is-obrat', false);
+                setChk('calc-is-sv', false);
+
+                // Papir 1
+                setVal('calc-paper-price', '');
+                setVal('calc-paper-unit', 'ton');
+                setVal('calc-paper-weight', '');
+                setVal('calc-paper-type', '');
+                setVal('calc-material-code', '');
+                setVal('calc-paper-waste-manual', '');
+                setVal('calc-paper-waste', '0');
+                setVal('calc-given-sheets', '');
+                setVal('calc-ordered-sheets', '');
+                setChk('calc-paper-pack-enabled', false);
+                setVal('calc-paper-pack-custom', '');
+                if (typeof onPaperPackToggle === 'function') onPaperPackToggle();
+
+                // Papir 2 (kaširanje)
+                setChk('calc-paper2-enable', false);
+                setVal('calc-paper2-price', '');
+                setVal('calc-paper2-unit', 'ton');
+                setVal('calc-paper2-weight', '');
+                setVal('calc-paper2-type', '');
+                setVal('calc-paper2-code', '');
+                setVal('calc-paper2-waste-manual', '');
+                if (typeof togglePaper2Section === 'function') togglePaper2Section();
+
+                // Plošče in mutacije
+                setVal('calc-plates-num', '0');
+                setVal('calc-color-washes', '0');
+                setVal('calc-mut-type', '');
+                setVal('calc-mut-qty', '0');
+                setVal('calc-mut-plates', '0');
+                setVal('calc-mut-breakdown', '');
+                setVal('calc-mut-dodatek', '');
+                const mutWarn = document.getElementById('calc-mut-warning');
+                if (mutWarn) mutWarn.style.display = 'none';
+
+                // Izbirna dodelava (osnovni razrez/predrez/pakiranje ostaneta privzeto vklopljena)
+                const optionalFinish = [
+                    'cilinder', 'tool', 'ril', 'zgibanje', 'zasek-grafotehna',
+                    'lepljenje', 'spiral', 'extra', 'dodatna-dela', 'trdavezava',
+                    'uv', 'uv2', 'personalization', 'lam', 'delivery', 'del-fixed'
+                ];
+                optionalFinish.forEach(type => {
+                    setChk('f-' + type + '-active', false);
+                    const row = document.getElementById('row-finish-' + type);
+                    if (row) row.classList.remove('active');
+                });
+                setVal('f-dodatna-dela-desc', '');
+                setVal('f-dodatna-dela-sheets', '');
+                setVal('f-dodatna-dela-kom', '');
+                setVal('f-dodatna-dela-price', '0.00');
+                setVal('f-dodatna-dela-total', '0.00');
+                setVal('f-tool-cost', '');
+                setVal('f-zasek-grafotehna-total', '');
+                setVal('f-zasek-grafotehna-klise', '');
+                setVal('f-personalization-qty', '');
+                setChk('f-cilinder-zleb', false);
+                setChk('f-cilinder-izsek', false);
+                setChk('f-cilinder-perforacija', false);
+                setChk('f-cilinder-zasek', false);
+                setVal('f-cilinder-dodatek', '');
+                setVal('f-cilinder-hours', '');
+                setVal('f-uv-extra-waste', '');
+                setVal('f-uv2-extra-waste', '');
+                setVal('f-zasek-grafotehna-price', '');
+                setVal('f-zasek-grafotehna-sheet-price', '');
+                setVal('f-del-fixed-price', '');
+                setVal('calc-margin', '0');
+                setChk('calc-minus-price', false);
+                if (typeof window.setPerQtyMargins === 'function') window.setPerQtyMargins({});
+                window.g_selectedDnQtyIndex = null;
+                setVal('calc-notes', '');
+                setVal('calc-dn-number', '');
+                setVal('calc-dn-old', '');
+                setVal('calc-dn-packaging', '');
+                setChk('calc-dn-urgent', false);
+
+                // Počisti začasne postavitve in predoglede za prejšnji izdelek
+                g_manualLayout = null;
+                window.g_currentSortImposition = null;
+                const sortBadge = document.getElementById('sort-imposition-active-badge');
+                if (sortBadge) sortBadge.style.display = 'none';
+                g_editedQuoteHTML = '';
+                g_editedQuoteATHTML = '';
+                g_editedWorkOrderHTML = '';
+
+                // Ponastavi vizualizacijo in povzetek cen
+                const hideEl = id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; };
+                hideEl('source-layout-container');
+                hideEl('machine-layout-container');
+                hideEl('stats');
+                const emptyState = document.getElementById('empty-state');
+                if (emptyState) emptyState.style.display = 'block';
+                const setText = (id, t) => { const el = document.getElementById(id); if (el) el.innerText = t; };
+                setText('res-sheet-mini', '-');
+                setText('res-count-mini', '-');
+                setText('res-usage-mini', '-');
+                setText('sticky-qty-old', '-');
+                setText('sticky-price-per-item-old', '0.0000 €');
+                setText('sticky-price-total-old', '0.00 €');
+                if (typeof calculate === 'function') calculate();
+                else if (typeof calculatePrice === 'function') calculatePrice();
+
+                renderBasket();
+                if (typeof switchCalcTab === 'function') switchCalcTab('papir-plosce');
+                const nameInput = document.getElementById('calc-project-name');
+                if (nameInput) nameInput.focus();
+            } finally {
+                window.g_suppressBasketAutoSync = false;
+            }
+        }
         function updateBasketActionButtons() {
             const hasLoadedItem = g_activeBasketItemId !== null && quoteBasket.some(x => x.id === g_activeBasketItemId);
             const autoToggle = document.getElementById('basket-auto-update-toggle');
@@ -3010,6 +3234,18 @@
                     b.innerText = count;
                     b.style.display = count > 0 ? 'inline-block' : 'none';
                 });
+                const hdrNotice = document.getElementById('header-basket-notice');
+                const hdrNoticeTxt = document.getElementById('header-basket-notice-text');
+                if (hdrNotice && hdrNoticeTxt) {
+                    if (count > 0) {
+                        const label = count === 1 ? '1 ponudba v košarici' : (count === 2 ? '2 ponudbi v košarici' : (count === 3 || count === 4 ? `${count} ponudbe v košarici` : `${count} ponudb v košarici`));
+                        hdrNoticeTxt.textContent = label;
+                        hdrNotice.title = 'V košarici:\n• ' + quoteBasket.map(it => (it && it.name) ? it.name : 'Postavka').join('\n• ');
+                        hdrNotice.style.display = 'inline-flex';
+                    } else {
+                        hdrNotice.style.display = 'none';
+                    }
+                }
                 const container = document.getElementById('basket-items-list');
                 const basketContainer = document.getElementById('basket-container');
                 if (!container || !basketContainer) return;
@@ -3777,9 +4013,76 @@
             filterAvailableFormats();
             calculate();
         }
+        function getCustomSourceSheet() {
+            const sw = parseFloat(document.getElementById('calc-source-w')?.value) || 0;
+            const sh = parseFloat(document.getElementById('calc-source-h')?.value) || 0;
+            if (sw > 0 && sh > 0) {
+                return { name: `Po meri (${sw}x${sh})`, w: sw, h: sh, family: "CUSTOM" };
+            }
+            return null;
+        }
+        function onSourcePresetChange(val) {
+            const wEl = document.getElementById('calc-source-w');
+            const hEl = document.getElementById('calc-source-h');
+            const itemsEl = document.getElementById('items-per-sheet');
+            const mFormatEl = document.getElementById('machine-format');
+            if (val === 'custom') {
+                if (wEl) {
+                    wEl.style.borderColor = '#3b82f6';
+                    wEl.style.boxShadow = '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                    wEl.focus();
+                    wEl.select();
+                }
+                if (hEl) {
+                    hEl.style.borderColor = '#3b82f6';
+                    hEl.style.boxShadow = '0 0 0 2px rgba(59, 130, 246, 0.35)';
+                }
+                if (itemsEl) itemsEl.value = '';
+                if (mFormatEl && getCustomSourceSheet()) {
+                    mFormatEl.value = 'custom';
+                }
+                if (typeof filterAvailableFormats === 'function') filterAvailableFormats();
+                calculate();
+                return;
+            }
+            if (wEl) { wEl.style.borderColor = ''; wEl.style.boxShadow = ''; }
+            if (hEl) { hEl.style.borderColor = ''; hEl.style.boxShadow = ''; }
+            if (val) {
+                const parts = val.split('x');
+                if (wEl) wEl.value = parts[0];
+                if (hEl) hEl.value = parts[1];
+                if (itemsEl) itemsEl.value = '';
+                if (mFormatEl && mFormatEl.value === 'custom') mFormatEl.value = 'auto';
+                if (typeof filterAvailableFormats === 'function') filterAvailableFormats();
+                calculate();
+            }
+        }
+        function onCustomSourceInput() {
+            const wEl = document.getElementById('calc-source-w');
+            const hEl = document.getElementById('calc-source-h');
+            const presetEl = document.getElementById('calc-source-presets');
+            const mFormatEl = document.getElementById('machine-format');
+            const sw = wEl ? wEl.value.trim() : '';
+            const sh = hEl ? hEl.value.trim() : '';
+            if (presetEl) {
+                const combo = (sw && sh) ? `${sw}x${sh}` : '';
+                const hasPreset = combo && Array.from(presetEl.options).some(o => o.value === combo);
+                if (hasPreset) {
+                    presetEl.value = combo;
+                } else if (sw || sh) {
+                    presetEl.value = 'custom';
+                }
+            }
+            if (mFormatEl && presetEl && presetEl.value === 'custom' && getCustomSourceSheet()) {
+                mFormatEl.value = 'custom';
+            }
+            if (typeof filterAvailableFormats === 'function') filterAvailableFormats();
+            calculate();
+        }
         function filterAvailableFormats() {
             const sw = parseFloat(document.getElementById('calc-source-w').value) || 1000;
             const sh = parseFloat(document.getElementById('calc-source-h').value) || 700;
+            const customSheet = getCustomSourceSheet();
             const select = document.getElementById('machine-format');
             const options = select.options;
             const mType = document.getElementById('calc-machine-type').value;
@@ -3789,6 +4092,22 @@
             for (let i = 0; i < options.length; i++) {
                 const val = options[i].value;
                 if (val === 'auto') continue;
+                if (val === 'custom') {
+                    if (customSheet) {
+                        options[i].text = `Po meri (${customSheet.w} x ${customSheet.h} mm)`;
+                        let fitsMachine = true;
+                        if (mType !== 'digital-rollup' && mType !== 'digital-plakat' && profile && profile.maxW) {
+                            fitsMachine = (customSheet.w <= profile.maxW && customSheet.h <= profile.maxH) || (customSheet.h <= profile.maxW && customSheet.w <= profile.maxH);
+                        }
+                        options[i].disabled = !fitsMachine;
+                        if (!fitsMachine && select.value === 'custom') select.value = 'auto';
+                    } else {
+                        options[i].text = 'Po meri (osnovni format)';
+                        options[i].disabled = true;
+                        if (select.value === 'custom') select.value = 'auto';
+                    }
+                    continue;
+                }
                 const sheet = sheets.find(s => s.name === val);
                 if (sheet) {
                     let fitsSource = (mType === 'digital-rollup' || mType === 'digital-plakat') ? true : ((sw >= sheet.w && sh >= sheet.h) || (sw >= sheet.h && sh >= sheet.w));
@@ -3811,7 +4130,7 @@
             const sh = parseFloat(document.getElementById('calc-source-h').value) || 700;
             const mFormat = document.getElementById('machine-format').value;
             let sheetW = 700, sheetH = 500;
-            let sheet = sheets.find(s => s.name === mFormat);
+            let sheet = (mFormat === 'custom') ? getCustomSourceSheet() : sheets.find(s => s.name === mFormat);
             if (sheet) { sheetW = sheet.w; sheetH = sheet.h; }
             const y1 = Math.floor(sw / sheetW) * Math.floor(sh / sheetH);
             const y2 = Math.floor(sw / sheetH) * Math.floor(sh / sheetW);
@@ -4185,7 +4504,6 @@
                 g_editedQuoteATHTML = '';
                 g_editedQuoteHTML = '';
                 g_editedQuoteATHTML = '';
-                g_editedWorkOrderHTML = '';
             }
             try {
                 let w = parseFloat(document.getElementById('width').value) || 0;
@@ -4257,7 +4575,7 @@
                         items: [{ id: 1, x: 0, y: 0, w: w, h: h, bleed: 0, rot: false }]
                     };
                 } else if (g_manualLayout) {
-                    bestSheet = sheets.find(s => s.w === g_manualLayout.sheetW && s.h === g_manualLayout.sheetH) || sheets.find(s => s.name === mFormat) || sheets[0];
+                    bestSheet = sheets.find(s => s.w === g_manualLayout.sheetW && s.h === g_manualLayout.sheetH) || (mFormat === 'custom' ? getCustomSourceSheet() : null) || sheets.find(s => s.name === mFormat) || sheets[0];
                     bestLayout = {
                         count: g_manualLayout.items.length,
                         items: g_manualLayout.items,
@@ -4300,7 +4618,7 @@
                             }
                         } else {
                             const sheetArea = s.w * s.h;
-                            score = (currLayout.count * 1000000) + (sYield * 10000) - (sheetArea / 1000.0) + standardBonusNormal + persBonus;
+                            score = (currLayout.count * sYield * 1000000) + (currLayout.count * 1000) - (sheetArea / 1000.0) + standardBonusNormal + persBonus;
                         }
                         if (score > bestScore) {
                             bestScore = score;
@@ -4320,6 +4638,9 @@
                             }) || sheets[0];
                             bestLayout = optimizeLayout(bestSheet.w, bestSheet.h, itemW, itemH, g, fMode, targetCount);
                         }
+                    } else if (mFormat === 'custom') {
+                        bestSheet = getCustomSourceSheet() || sheets[0];
+                        bestLayout = optimizeLayout(bestSheet.w, bestSheet.h, itemW, itemH, g, fMode, targetCount);
                     } else {
                         bestSheet = sheets.find(s => s.name === mFormat) || sheets[0];
                         bestLayout = optimizeLayout(bestSheet.w, bestSheet.h, itemW, itemH, g, fMode, targetCount);
@@ -4376,6 +4697,7 @@
                     if (spPrep) spPrep.innerText = '0.00 €';
                     if (spPrint) spPrint.innerText = '0.00 €';
                     if (spFinish) spFinish.innerText = '0.00 €';
+                    if (typeof updateStickyFilenamePreview === 'function') updateStickyFilenamePreview();
 
                     if (isManual) {
                         const isObrat = (document.getElementById('calc-is-obrat')?.checked || document.getElementById('calc-is-sv')?.checked) || false;
@@ -4724,6 +5046,7 @@
                 if (stickyPerItem) stickyPerItem.innerText = formatPrice(r.perItemFinal, 4);
                 if (sticky1000) sticky1000.innerText = formatPrice(r.perItemFinal * 1000);
             }
+            if (typeof updateStickyFilenamePreview === 'function') updateStickyFilenamePreview();
             const spPaper = document.getElementById('sticky-p-paper');
             const spPrep = document.getElementById('sticky-p-prep');
             const spPrint = document.getElementById('sticky-p-print');
@@ -4735,17 +5058,118 @@
             renderDetailedSpec(r);
             if (typeof scheduleBasketAutoSync === 'function') scheduleBasketAutoSync();
         }
+        function computeCostSplit(d, totalPriceOverride) {
+            let material = 0;
+            let labor = 0;
+            let coop = 0;
+            if (!d) return { material: 0, labor: 0, coop: 0, margin: 0, total: 0, pMat: 0, pLabor: 0, pCoop: 0 };
+
+            // 1. Papir (vključuje tudi 2. papir pri kaširanju)
+            material += (d.paper && d.paper.cost) ? d.paper.cost : 0;
+
+            // 2. Priprava: plošče -> material, ostala priprava -> lastno delo
+            const isNoPrep = d.print && (d.print.mType === 'digital-plakat' || d.print.mType === 'digital-rollup');
+            const prepTotal = (d.prep && d.prep.cost) ? d.prep.cost : 0;
+            const platesCost = isNoPrep ? 0 : ((d.prep && d.prep.platesCost) ? d.prep.platesCost : 0);
+            material += platesCost;
+            labor += (prepTotal - platesCost);
+
+            // 3. Tisk -> lastno delo
+            labor += (d.print && d.print.cost) ? d.print.cost : 0;
+
+            // 4. Dodelava in usluge
+            const items = (d.finish && Array.isArray(d.finish.items)) ? d.finish.items : [];
+            items.forEach(it => {
+                if (typeof it.materialCost === 'number' || typeof it.laborCost === 'number' || typeof it.coopCost === 'number') {
+                    material += it.materialCost || 0;
+                    labor += it.laborCost || 0;
+                    coop += it.coopCost || 0;
+                } else if (it.category === 'material') {
+                    material += it.cost || 0;
+                } else if (it.category === 'coop') {
+                    coop += it.cost || 0;
+                } else {
+                    labor += it.cost || 0;
+                }
+            });
+
+            const baseTotal = material + labor + coop;
+            let marginDelta = 0;
+            if (typeof totalPriceOverride === 'number' && isFinite(totalPriceOverride)) {
+                marginDelta = totalPriceOverride - baseTotal;
+            } else if (typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
+                marginDelta = d.total - baseTotal;
+            } else if (typeof d.finalTotal === 'number' && isFinite(d.finalTotal) && d.finalTotal > 0) {
+                marginDelta = d.finalTotal - baseTotal;
+            } else if (typeof d.margin === 'number' && isFinite(d.margin)) {
+                marginDelta = d.margin;
+            } else if (d.margin && typeof d.margin.amount === 'number' && isFinite(d.margin.amount)) {
+                marginDelta = d.margin.amount;
+            }
+            // Marža (pozitivna ali negativna) se prišteje izključno k lastnemu delu
+            labor += marginDelta;
+            const total = material + labor + coop;
+            const pct = (v) => total !== 0 ? (v / total) * 100 : 0;
+            return {
+                material,
+                labor,
+                coop,
+                margin: marginDelta,
+                total,
+                pMat: pct(material),
+                pLabor: pct(labor),
+                pCoop: pct(coop)
+            };
+        }
+        function getCostCategoryBadge(item) {
+            if (typeof item.materialCost === 'number' && typeof item.coopCost === 'number' && item.materialCost > 0 && item.coopCost > 0) {
+                return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.18); color:#93c5fd; margin-left:6px; font-weight:normal;">Material ${formatPrice(item.materialCost)}</span><span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:4px; font-weight:normal;">Tuje ${formatPrice(item.coopCost)}</span>`;
+            }
+            if (item.category === 'material') {
+                return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.18); color:#93c5fd; margin-left:6px; font-weight:normal;">Material</span>`;
+            }
+            if (item.category === 'coop') {
+                return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(249,115,22,0.18); color:#fdba74; margin-left:6px; font-weight:normal;">Tuje storitve</span>`;
+            }
+            return `<span style="font-size:0.7rem; padding:1px 6px; border-radius:4px; background:rgba(16,185,129,0.18); color:#6ee7b7; margin-left:6px; font-weight:normal;">Lastno delo</span>`;
+        }
         function renderDetailedSpec(r) {
             const container = document.getElementById('detailed-spec-container');
             const content = document.getElementById('detailed-spec-content');
             if (!container || !content || !r.details) return;
             container.style.display = 'block';
             const d = r.details;
+            const split = computeCostSplit(d, r.totalPrice);
             const safeFixed = (val, dec = 1) => {
                 const n = parseFloat(val);
                 return isNaN(n) ? "0" : n.toFixed(dec);
             };
             let html = `
+                <!-- POVZETEK PO SKUPINAH (MATERIAL / LASTNO DELO / TUJE STORITVE) -->
+                <div style="padding: 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; margin-bottom: 6px;">
+                    <div style="font-weight: bold; color: #e2e8f0; margin-bottom: 8px; font-size: 0.9rem;">Razdelitev proizvodnih stroškov</div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                        <div style="padding: 8px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.03em;">Material</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #60a5fa;">${formatPrice(split.material)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                        <div style="padding: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #6ee7b7; text-transform: uppercase; letter-spacing: 0.03em;">Lastno delo</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #34d399;">${formatPrice(split.labor)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                            ${(Math.abs(parseFloat(document.getElementById('calc-margin')?.value) || 0) >= 0.01 && Math.abs(split.margin) >= 0.01) ? `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;">vklj. marža: ${split.margin >= 0 ? '+' : ''}${formatPrice(split.margin)}</div>` : ''}
+                        </div>
+                        <div style="padding: 8px; background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35); border-radius: 6px;">
+                            <div style="font-size: 0.72rem; color: #fdba74; text-transform: uppercase; letter-spacing: 0.03em;">Tuje storitve</div>
+                            <div style="font-size: 1.05rem; font-weight: 800; color: #fb923c;">${formatPrice(split.coop)}</div>
+                            <div style="font-size: 0.72rem; color: #cbd5e1;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 6px; font-size: 0.72rem; color: #94a3b8;">
+                        Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete), dostava
+                    </div>
+                </div>
                 <!-- PAPER -->
                 <div style="padding: 10px; background: rgba(59, 130, 246, 0.05); border-radius: 8px;">
                     <div style="font-weight: bold; color: #60a5fa; margin-bottom: 5px;">1. Material (Papir)</div>
@@ -4804,7 +5228,7 @@
                     <div style="display: flex; flex-direction: column; gap: 8px; color: #cbd5e1;">
                         ${d.finish.items.length > 0 ? d.finish.items.map(it => `
                             <div style="display: grid; grid-template-columns: 1fr auto; gap: 5px;">
-                                <span style="font-weight: 600;">${it.name}</span>
+                                <span style="font-weight: 600;">${it.name}${getCostCategoryBadge(it)}</span>
                                 <span style="font-weight: 700; color: #34d399;">${formatPrice(it.cost)}</span>
                                 <div style="grid-column: 1 / -1; font-size: 0.75rem; color: #94a3b8; margin-top: -2px;">${it.breakdown}</div>
                             </div>
@@ -5178,7 +5602,6 @@
                     ordInput.value = ordInput.dataset.prevVal;
                 }
             }
-            g_editedWorkOrderHTML = '';
             calculatePrice();
         }
 
@@ -5188,7 +5611,6 @@
             if (packCustom) {
                 packCustom.style.display = (packSelect && packSelect.value === 'custom') ? 'inline-block' : 'none';
             }
-            g_editedWorkOrderHTML = '';
             calculatePrice();
         }
 
@@ -5234,18 +5656,28 @@
                 let _isObrat = document.getElementById('calc-is-obrat').checked;
                 let _colorMode = _front + '/' + (_isObrat ? 'OB' : _back);
                 let _mutPlates = parseInt(document.getElementById('calc-mut-plates').value) || 0;
-                let _basicPlates = _front + (_isObrat ? 0 : _back);
-                let mutMultiplier = (_mutPlates > 0 && _basicPlates > 0) ? (_mutPlates / _basicPlates) : 0;
-                let mutPlatesVal = (_basicPlates > 0) ? Math.ceil(_mutPlates / _basicPlates) : _mutPlates;
-                let mutSuffix = "";
-                if (mutPlatesVal === 1) mutSuffix = " + mutacija 1x";
-                else if (mutPlatesVal === 2) mutSuffix = " + mutacija 2x";
-                else if (mutPlatesVal >= 3) mutSuffix = " + mutacija 3x";
+                let _mutQty = parseInt(document.getElementById('calc-mut-qty') ? document.getElementById('calc-mut-qty').value : '0') || 0;
                 let isSV = (document.getElementById('calc-is-sv') ? document.getElementById('calc-is-sv').checked : false) && mTypeForWaste === 'S8' && _front <= 4 && _back <= 4 && _back > 0;
                 let baseColorMode = isSV ? '8/0' : (_isObrat ? '4/OB' : (((_front === 4 && _back === 1) || (_front === 1 && _back === 4)) ? '4/1' : (_back > 0 ? '4/4' : '4/0')));
-                let tableMode = baseColorMode + mutSuffix;
-                let bossTable = getBossTables()[tableMode] || getBossTables()[isSV ? '8/0' : _colorMode];
-                if (bossTable) {
+                let bossTable = getBossTables()[baseColorMode] || getBossTables()[isSV ? '8/0' : _colorMode];
+
+                // Poenoten izračun dodatka za mutacije (brez skokov na polno mutacijo pri 1 črni plošči in brez omejitve na 3x):
+                // - 1-barvna mutacija (1 plošča 1/0 = +50 pol; 2 plošči 1/1 ali 1 plošča na OB = +100 pol)
+                // - Polna 4c mutacija: 4/0 (4 pl.) = +160 pol, 4/OB (4 pl., 2 prehoda) = +200 pol, 4/4 ali ŠV (8 pl.) = +320 pol
+                let mutWaste = 0;
+                if (_mutPlates > 0 && (_front + _back) > 0) {
+                    let effMutCount = _mutQty > 0 ? _mutQty : 1;
+                    let platesPerMut = _mutPlates / effMutCount;
+                    if (_isObrat) {
+                        mutWaste = (platesPerMut <= 1) ? Math.round(_mutPlates * 100) : Math.round(_mutPlates * 50);
+                    } else {
+                        mutWaste = (platesPerMut <= 2) ? Math.round(_mutPlates * 50) : Math.round(_mutPlates * 40);
+                    }
+                }
+
+                if (_front === 0 && _back === 0) {
+                    paperWasteSheets = 0;
+                } else if (bossTable) {
                     let w = bossTable[0].waste;
                     let lookupValue = isSV ? qty : sheetsNeeded; // Lookup waste based on neto sheets
                     if (lookupValue <= bossTable[0].q) {
@@ -5263,22 +5695,12 @@
                             }
                         }
                     }
-                    let tableMatchedDirectly = !!getBossTables()[tableMode];
-                    if (mutMultiplier > 0 && !tableMatchedDirectly) {
-                        if (_colorMode === '4/OB') {
-                            w += mutMultiplier * 400;
-                        } else if (_colorMode === '4/4') {
-                            w += mutMultiplier * 2400;
-                        } else {
-                            w += mutMultiplier * w;
-                        }
-                    }
-                    paperWasteSheets = w;
+                    paperWasteSheets = w + mutWaste;
                 } else {
                     let _defaultWaste = (_front + _back) * 150;
                     let _rule = prepRules[_colorMode] || { passes: 1, wasteImpressions: _defaultWaste };
                     let baseWaste = _rule.wasteImpressions;
-                    paperWasteSheets = baseWaste + (mutMultiplier * baseWaste);
+                    paperWasteSheets = baseWaste + mutWaste;
                 }
             }
             if (qty === q) {
@@ -5712,6 +6134,11 @@
                 let zKlise = parseFloat((document.getElementById('f-zasek-grafotehna-klise')?.value || '').replace(',', '.')) || 0;
                 totalFinishCost += (zPrice * qty) + (zSheetPrice * sheetsNeeded) + zTotal + zKlise;
             }
+            if (document.getElementById('f-trdavezava-active') && document.getElementById('f-trdavezava-active').checked) {
+                let tvPrep = parseFloat((document.getElementById('f-trdavezava-prep').value || '').replace(',', '.')) || 0;
+                let tvKos = parseFloat((document.getElementById('f-trdavezava-kos').value || '').replace(',', '.')) || 0;
+                totalFinishCost += tvPrep + (qty * tvKos);
+            }
             if (document.getElementById('f-uv-active').checked) {
                 let uPrep = parseFloat(document.getElementById('f-uv-prep').value.replace(',', '.')) || 0;
                 let uP1000 = parseFloat(document.getElementById('f-uv-per1000').value.replace(',', '.')) || 0;
@@ -5823,7 +6250,7 @@
                 subtotalWithoutDelivery = subtotalWithoutDelivery * 0.952; // -4.8%
             }
             let subtotal = subtotalWithoutDelivery + deliveryCost;
-            let marginPercent = parseFloat(document.getElementById('calc-margin').value) || 0;
+            let marginPercent = (typeof window.getEffectiveMargin === 'function') ? window.getEffectiveMargin(qtyIndex) : (parseFloat(document.getElementById('calc-margin').value) || 0);
             let totalPrice = subtotal;
             if (mType === 'digital-rollup') {
                 if (marginPercent > 0 && marginPercent < 100) {
@@ -5935,6 +6362,7 @@
                 details.finish.items.push({
                     name: 'Kaširanje / Lepljenje 2 pol',
                     cost: totalKasiranjeCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(kasiranjePrep)} + Lepljenje (${kasiranjeUnit === 'kos' ? formatQty(effectiveQty) + ' kos' : formatQty(sheetsNeeded) + ' pol'} x ${formatPrice(kasiranjePrice)}): ${formatPrice(kasiranjeWorkCost)}`
                 });
             }
@@ -5970,6 +6398,7 @@
                 details.finish.items.push({
                     name: cilPhaseName,
                     cost: cCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(cPrep)} | Delo: ${hourText} (${formatPrice(cWork)})`
                 });
             }
@@ -5990,6 +6419,7 @@
                 details.finish.items.push({
                     name: 'Ril - rilmašina',
                     cost: rCost,
+                    category: 'labor',
                     breakdown: `Delo: ${hourText} (${formatPrice(rCost)})`
                 });
             }
@@ -6003,6 +6433,7 @@
                 details.finish.items.push({
                     name: `Zgibanje (${zFolds}x)`,
                     cost: zCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(zPrep)} | Delo: ${workHours.toFixed(2)}h (${formatPrice(zWork)})`
                 });
             }
@@ -6021,6 +6452,7 @@
                 details.finish.items.push({
                     name: 'Razrez',
                     cost: cost,
+                    category: 'labor',
                     breakdown: `Norma: ${spd} pol/h | Čas: ${hrs.toFixed(2)} h (${formatPrice(cost)})`
                 });
             }
@@ -6032,6 +6464,7 @@
                 details.finish.items.push({
                     name: 'Lepljenje Petrata',
                     cost: lCost,
+                    category: 'labor',
                     breakdown: `Priprava: ${formatPrice(lPrep)} | Delo: ${qty} kos (${formatPrice(lWork)})`
                 });
             }
@@ -6041,6 +6474,7 @@
                 details.finish.items.push({
                     name: 'Špiraljenje / Vrvice',
                     cost: sCost,
+                    category: 'material',
                     breakdown: `${formatQty(qty)} kos * ${formatPrice(sPrice)}/kos`
                 });
             }
@@ -6059,6 +6493,7 @@
                 details.finish.items.push({
                     name: `Ročno delo${qtyNote} (Norma: ${spd} kos/h)`,
                     cost: eMan,
+                    category: 'labor',
                     breakdown: `Čas: ${hrs.toFixed(2)} h po ${formatPrice(rte)}/h = ${formatPrice(eMan)}`
                 });
             }
@@ -6080,6 +6515,7 @@
                 details.finish.items.push({
                     name: title,
                     cost: dCost,
+                    category: 'labor',
                     breakdown: breakdownParts.length > 0 ? breakdownParts.join(' + ') : formatPrice(dCost)
                 });
             }
@@ -6088,6 +6524,7 @@
                 details.finish.items.push({
                     name: 'Orodje (izsek)',
                     cost: tCost,
+                    category: 'material',
                     breakdown: `Strošek izdelave orodja`
                 });
             }
@@ -6106,7 +6543,22 @@
                 details.finish.items.push({
                     name: 'Grafotehna',
                     cost: zCost,
+                    category: 'coop',
+                    materialCost: zKlise,
+                    coopCost: zCost - zKlise,
                     breakdown: zBreakdownParts.join(' + ')
+                });
+            }
+            if (document.getElementById('f-trdavezava-active') && document.getElementById('f-trdavezava-active').checked) {
+                let tvPrep = parseFloat((document.getElementById('f-trdavezava-prep').value || '').replace(',', '.')) || 0;
+                let tvKos = parseFloat((document.getElementById('f-trdavezava-kos').value || '').replace(',', '.')) || 0;
+                let tvWork = qty * tvKos;
+                let tvCost = tvPrep + tvWork;
+                details.finish.items.push({
+                    name: 'Trda vezava (tuja)',
+                    cost: tvCost,
+                    category: 'coop',
+                    breakdown: `Priprava: ${formatPrice(tvPrep)} | Delo: ${formatPrice(tvWork)}`
                 });
             }
             if (document.getElementById('f-uv-active').checked) {
@@ -6143,6 +6595,7 @@
                 details.finish.items.push({
                     name: 'UV lak (tuja) ' + uvSides,
                     cost: uCost,
+                    category: 'coop',
                     breakdown: breakdownText
                 });
             }
@@ -6180,6 +6633,7 @@
                 details.finish.items.push({
                     name: 'UV lak 2 (tuja) ' + uvSides,
                     cost: uCost,
+                    category: 'coop',
                     breakdown: breakdownText
                 });
             }
@@ -6231,6 +6685,7 @@
                 details.finish.items.push({
                     name: 'Personalizacija' + nameSuffix + sidesText,
                     cost: pCost + extraCost,
+                    category: 'labor',
                     breakdown: breakdownText
                 });
             }
@@ -6244,6 +6699,7 @@
                 details.finish.items.push({
                     name: 'Razrez materiala (pred tiskom)',
                     cost: preCost,
+                    category: 'labor',
                     breakdown: `Osnovne pole: ${totalSourceSheetsNeeded} | Priprava: ${formatPrice(prePrep)}`
                 });
             }
@@ -6255,6 +6711,7 @@
                 details.finish.items.push({
                     name: 'Pakiranje (embalaža)',
                     cost: pkgRes.packagingTotalCost || 0,
+                    category: 'material',
                     breakdown: pkgDesc
                 });
             }
@@ -6267,6 +6724,7 @@
                 details.finish.items.push({
                     name: `Plastifikacija (${lSidesText})`,
                     cost: lCost,
+                    category: 'labor',
                     breakdown: `Delo: ${sheetsNeeded} pol (${formatPrice(lWork)})`
                 });
             }
@@ -6277,6 +6735,7 @@
                 details.finish.items.push({
                     name: 'Dostava (Pošta)',
                     cost: totalD,
+                    category: 'material',
                     breakdown: pCount > 0 ? `${pCount}x pošta (${formatPrice(pPricePer)}/dost)` : '0.00  '
                 });
             }
@@ -6285,6 +6744,7 @@
                 details.finish.items.push({
                     name: 'Dostava (Fiksno)',
                     cost: fPrice,
+                    category: 'material',
                     breakdown: `Fiksna cena dostave`
                 });
             }
@@ -8323,6 +8783,7 @@
                     custEmail: gv('calc-cust-email'),
                     custId: gv('calc-cust-id'),
                     quoteNum: gv('calc-quote-number'),
+                    customerRef: gv('calc-customer-ref'),
                     dnNum: gv('calc-dn-number'),
                     dnOld: gv('calc-dn-old'),
                     deadline: gv('calc-dn-deadline'),
@@ -8392,6 +8853,7 @@
                         isSV: gc('calc-is-sv'),
                         commercial: gv('calc-commercial'),
                         margin: gv('calc-margin'),
+                        perQtyMargins: (window.g_perQtyMargins || {}),
                         itemsPerSheet: gv('items-per-sheet'),
                         itemOrientation: gv('item-orientation'),
                         minusPrice: gc('calc-minus-price'),
@@ -8411,7 +8873,8 @@
                             tool: { active: gc('f-tool-active'), cost: gv('f-tool-cost') },
                             zasekGrafotehna: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
                             zasek: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
-                            uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
+                            trdaVezava: { active: gc('f-trdavezava-active'), prep: gv('f-trdavezava-prep'), kos: gv('f-trdavezava-kos') },
+                        uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
                             uv2: { active: gc('f-uv2-active'), prep: gv('f-uv2-prep'), per1000: gv('f-uv2-per1000'), sides: gv('f-uv2-sides'), type: gv('f-uv2-type'), format: gv('f-uv2-format'), extraWaste: gv('f-uv2-extra-waste') },
                             personalization: { active: gc('f-personalization-active'), sides: gv('f-personalization-sides'), price: gv('f-personalization-price'), qty: gv('f-personalization-qty'), split: gv('f-personalization-split') },
                             lam: { active: gc('f-lam-active'), type: gv('f-lam-type'), sides: gv('f-lam-sides'), per1000: gv('f-lam-per1000'), prep: gv('f-lam-prep') },
@@ -8572,6 +9035,7 @@
                     custEmail: gv('calc-cust-email'),
                     custId: gv('calc-cust-id'),
                     quoteNum: gv('calc-quote-number'),
+                    customerRef: gv('calc-customer-ref'),
                     dnNum: gv('calc-dn-number'),
                     dnOld: gv('calc-dn-old'),
                     deadline: gv('calc-dn-deadline'),
@@ -8658,6 +9122,7 @@
                         isSV: gc('calc-is-sv'),
                         commercial: gv('calc-commercial'),
                         margin: gv('calc-margin'),
+                        perQtyMargins: (window.g_perQtyMargins || {}),
                         itemsPerSheet: gv('items-per-sheet'),
                         itemOrientation: gv('item-orientation'),
                         minusPrice: gc('calc-minus-price'),
@@ -8677,7 +9142,8 @@
                             tool: { active: gc('f-tool-active'), cost: gv('f-tool-cost') },
                             zasekGrafotehna: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
                             zasek: { active: gc('f-zasek-grafotehna-active'), price: gv('f-zasek-grafotehna-price'), sheetPrice: gv('f-zasek-grafotehna-sheet-price'), total: gv('f-zasek-grafotehna-total'), klise: gv('f-zasek-grafotehna-klise') },
-                            uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
+                            trdaVezava: { active: gc('f-trdavezava-active'), prep: gv('f-trdavezava-prep'), kos: gv('f-trdavezava-kos') },
+                        uv: { active: gc('f-uv-active'), prep: gv('f-uv-prep'), per1000: gv('f-uv-per1000'), sides: gv('f-uv-sides'), type: gv('f-uv-type'), format: gv('f-uv-format'), extraWaste: gv('f-uv-extra-waste') },
                             uv2: { active: gc('f-uv2-active'), prep: gv('f-uv2-prep'), per1000: gv('f-uv2-per1000'), sides: gv('f-uv2-sides'), type: gv('f-uv2-type'), format: gv('f-uv2-format'), extraWaste: gv('f-uv2-extra-waste') },
                             personalization: { active: gc('f-personalization-active'), sides: gv('f-personalization-sides'), price: gv('f-personalization-price'), qty: gv('f-personalization-qty'), split: gv('f-personalization-split') },
                             lam: { active: gc('f-lam-active'), type: gv('f-lam-type'), sides: gv('f-lam-sides'), per1000: gv('f-lam-per1000'), prep: gv('f-lam-prep') },
@@ -8719,7 +9185,8 @@
                 const izdelek = name ? name.trim() : '';
 
                 let tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
-                const suggestedName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.json';
+                const autoBaseName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+                const suggestedName = (typeof getEffectiveSaveBaseName === 'function' ? getEffectiveSaveBaseName(autoBaseName) : autoBaseName) + '.json';
 
                 try {
                     const srvUrl = await getServerBaseUrl();
@@ -8798,7 +9265,7 @@
                         console.log("Direct folder handle write error:", dirErr);
                     }
                 }
-                if (window.showSaveFilePicker) {
+                if (window.showSaveFilePicker && window.self === window.top) {
                     try {
                         const handle = await window.showSaveFilePicker({
                             suggestedName: suggestedName,
@@ -8809,7 +9276,12 @@
                         await writable.write(jsonStr);
                         await writable.close();
                         return;
-                    } catch (e) { if (e.name === 'AbortError') return; alert("Napaka pri shranjevanju: " + e.message); }
+                    } catch (e) {
+                        if (e.name === 'AbortError') return;
+                        if (!(e.name === 'SecurityError' || (e.message && (e.message.includes('sub frames') || e.message.includes('Cross origin'))))) {
+                            alert("Napaka pri shranjevanju: " + e.message);
+                        }
+                    }
                 }
                 const blob = new Blob([jsonStr], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
@@ -9670,6 +10142,7 @@
                 setV('calc-mut-dodatek', proj.mutDodatek || inp.mutDodatek || '');
                 setV('calc-cust-id', proj.custId || inp.custId || '');
                 setV('calc-quote-number', proj.quoteNum || inp.quoteNum || inp.quote_num || '');
+                setV('calc-customer-ref', proj.customerRef || inp.customerRef || '');
                 setV('calc-customer-code', '');
                 setV('calc-product-code', proj.productCode || inp.productCode || '');
                 setV('calc-prepared-by', proj.preparedBy || inp.preparedBy || '');
@@ -9761,6 +10234,7 @@
                 if (inp.isSV !== undefined) setV('calc-is-sv', inp.isSV, true);
                 if (inp.commercial !== undefined) setV('calc-commercial', inp.commercial);
                 if (inp.margin !== undefined) setV('calc-margin', inp.margin);
+                if (typeof window.setPerQtyMargins === 'function') window.setPerQtyMargins(inp.perQtyMargins || proj.perQtyMargins || {});
                 if (inp.itemsPerSheet !== undefined) setV('items-per-sheet', inp.itemsPerSheet);
                 if (inp.itemOrientation !== undefined) setV('item-orientation', inp.itemOrientation);
                 if (inp.minusPrice !== undefined) setV('calc-minus-price', inp.minusPrice, true);
@@ -9780,7 +10254,7 @@
                 if (inp.finish) {
                     const f = inp.finish;
                     // First reset optional finishing checkboxes
-                    ['cilinder', 'ril', 'zgibanje', 'tool', 'zasek-grafotehna', 'lepljenje', 'spiral', 'extra', 'dodatna-dela', 'uv', 'uv2', 'personalization', 'lam', 'delivery', 'del-fixed'].forEach(t => {
+                    ['cilinder', 'ril', 'zgibanje', 'tool', 'zasek-grafotehna', 'lepljenje', 'spiral', 'extra', 'dodatna-dela', 'trdavezava', 'uv', 'uv2', 'personalization', 'lam', 'delivery', 'del-fixed'].forEach(t => {
                         setV('f-' + t + '-active', false, true);
                         if (typeof toggleFinishRow === 'function') toggleFinishRow(t);
                     });
@@ -9908,6 +10382,14 @@
                         toggleFinishRow('zasek-grafotehna');
                     }
 
+                    const tvItem = f.trdaVezava;
+                    if (tvItem) {
+                        setV('f-trdavezava-active', tvItem.active, true);
+                        if (tvItem.prep !== undefined) setV('f-trdavezava-prep', tvItem.prep);
+                        if (tvItem.kos !== undefined) setV('f-trdavezava-kos', tvItem.kos);
+                        toggleFinishRow('trdavezava');
+                    }
+
                     const uvItem = f.uv;
                     if (uvItem) {
                         setV('f-uv-active', uvItem.active, true);
@@ -10028,6 +10510,7 @@
                     custEmail: gv('calc-cust-email'),
                     custId: gv('calc-cust-id'),
                     quoteNum: gv('calc-quote-number'),
+                    customerRef: gv('calc-customer-ref'),
                     dnNum: gv('calc-dn-number'),
                     dnOld: gv('calc-dn-old'),
                     deadline: gv('calc-dn-deadline'),
@@ -10060,6 +10543,7 @@
                         emailDate: gv('calc-email-date'),
                         quote_num: gv('calc-quote-number'),
                         quoteNum: gv('calc-quote-number'),
+                        customerRef: gv('calc-customer-ref'),
                         customerCode: gv('calc-customer-code'),
                         productCode: gv('calc-product-code'),
                         preparedBy: gv('calc-prepared-by'),
@@ -10149,6 +10633,7 @@
                             tool: { active: document.getElementById('f-tool-active').checked, cost: document.getElementById('f-tool-cost').value },
                             zasekGrafotehna: { active: document.getElementById('f-zasek-grafotehna-active') ? document.getElementById('f-zasek-grafotehna-active').checked : false, price: document.getElementById('f-zasek-grafotehna-price') ? document.getElementById('f-zasek-grafotehna-price').value : 0.05, sheetPrice: document.getElementById('f-zasek-grafotehna-sheet-price') ? document.getElementById('f-zasek-grafotehna-sheet-price').value : '0.00', total: document.getElementById('f-zasek-grafotehna-total') ? document.getElementById('f-zasek-grafotehna-total').value : '0.00', klise: document.getElementById('f-zasek-grafotehna-klise') ? document.getElementById('f-zasek-grafotehna-klise').value : '0.00' },
                             zasek: { active: document.getElementById('f-zasek-grafotehna-active') ? document.getElementById('f-zasek-grafotehna-active').checked : false, price: document.getElementById('f-zasek-grafotehna-price') ? document.getElementById('f-zasek-grafotehna-price').value : 0.05, sheetPrice: document.getElementById('f-zasek-grafotehna-sheet-price') ? document.getElementById('f-zasek-grafotehna-sheet-price').value : '0.00', total: document.getElementById('f-zasek-grafotehna-total') ? document.getElementById('f-zasek-grafotehna-total').value : '0.00', klise: document.getElementById('f-zasek-grafotehna-klise') ? document.getElementById('f-zasek-grafotehna-klise').value : '0.00' },
+                            trdaVezava: { active: document.getElementById('f-trdavezava-active') ? document.getElementById('f-trdavezava-active').checked : false, prep: document.getElementById('f-trdavezava-prep') ? document.getElementById('f-trdavezava-prep').value : '0.00', kos: document.getElementById('f-trdavezava-kos') ? document.getElementById('f-trdavezava-kos').value : '0.00' },
                             uv: { active: document.getElementById('f-uv-active').checked, prep: document.getElementById('f-uv-prep').value, per1000: document.getElementById('f-uv-per1000').value, sides: document.getElementById('f-uv-sides') ? document.getElementById('f-uv-sides').value : '1/0', type: document.getElementById('f-uv-type') ? document.getElementById('f-uv-type').value : 'manual' },
                             uv2: { active: document.getElementById('f-uv2-active') ? document.getElementById('f-uv2-active').checked : false, prep: document.getElementById('f-uv2-prep') ? document.getElementById('f-uv2-prep').value : 90, per1000: document.getElementById('f-uv2-per1000') ? document.getElementById('f-uv2-per1000').value : 25, sides: document.getElementById('f-uv2-sides') ? document.getElementById('f-uv2-sides').value : '1/0', type: document.getElementById('f-uv2-type') ? document.getElementById('f-uv2-type').value : 'manual' },
                             personalization: { active: document.getElementById('f-personalization-active') ? document.getElementById('f-personalization-active').checked : false, price: document.getElementById('f-personalization-price') ? document.getElementById('f-personalization-price').value : 0.03, qty: document.getElementById('f-personalization-qty') ? document.getElementById('f-personalization-qty').value : '', split: document.getElementById('f-personalization-split') ? document.getElementById('f-personalization-split').value : 'auto' },
@@ -10186,7 +10671,8 @@
                 const izdelek = name ? name.trim() : '';
 
                 let tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
-                const suggestedName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_') + '.json';
+                const autoBaseName = (tParts.length > 0 ? tParts.join('_') : name).replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+                const suggestedName = (typeof getEffectiveSaveBaseName === 'function' ? getEffectiveSaveBaseName(autoBaseName) : autoBaseName) + '.json';
 
                 try {
                     const srvUrl = await getServerBaseUrl();
@@ -10265,7 +10751,7 @@
                         console.log("Direct folder handle write error:", dirErr);
                     }
                 }
-                if (window.showSaveFilePicker) {
+                if (window.showSaveFilePicker && window.self === window.top) {
                     try {
                         const handle = await window.showSaveFilePicker({
                             suggestedName: suggestedName,
@@ -10481,6 +10967,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             const preparedBy = document.getElementById('calc-prepared-by').value || 'Darko Sužnik';
             const date = new Date().toLocaleDateString('sl-SI');
             const quoteNum = document.getElementById('calc-quote-number').value || '/';
+            const customerRef = document.getElementById('calc-customer-ref') ? document.getElementById('calc-customer-ref').value.trim() : '';
             const orderType = document.getElementById('calc-order-type') ? document.getElementById('calc-order-type').value : '';
             const customer = document.getElementById('calc-customer').value || '';
             const customerCode = document.getElementById('calc-customer-code') ? document.getElementById('calc-customer-code').value : '/';
@@ -10603,6 +11090,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                         .replace(/Vrvice/gi, 'Schnüre')
                         .replace(/Ročno delo/gi, 'Handarbeit')
                         .replace(/Orodje/gi, 'Stanzen mit Werkzeug')
+                        .replace(/Trda vezava \(tuja\)/gi, 'Hardcover-Bindung (extern)')
                         .replace(/UV lak/gi, 'UV-Lack')
                         .replace(/Plastifikacija/gi, 'Cellophanierung')
                         .replace(/Dostava/gi, 'Lieferung');
@@ -10713,6 +11201,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                         </table>
                         <p style="font-size: 10pt; line-height: 10pt; margin: 0; mso-margin-top-alt: 0pt; mso-margin-bottom-alt: 0pt;">&nbsp;</p>
                         <p style="font-size: 13pt; font-weight: bold; color: #555555; text-decoration: underline; margin: 0; padding-bottom: 4pt; mso-margin-top-alt: 0pt; mso-margin-bottom-alt: 0pt;">${isAT ? 'Angebot' : 'Ponudba'}</p>
+                        ${customerRef ? `<p style="font-size: 10.5pt; font-weight: bold; color: #333333; margin: 2pt 0 0 0; mso-margin-top-alt: 2pt; mso-margin-bottom-alt: 0pt;">${customerRef}</p>` : ''}
                         <p style="font-size: 8pt; line-height: 8pt; margin: 0; mso-margin-top-alt: 0pt; mso-margin-bottom-alt: 0pt;">&nbsp;</p>
                         <p style="font-size: 10.5pt; color: #000000; margin: 0; mso-margin-top-alt: 0pt; mso-margin-bottom-alt: 0pt;">${isAT ? 'Herzlichen Dank für Ihr Interesse. Wir können Ihnen folgendes anbieten:' : 'Zahvaljujemo se Vam za Vaše povpraševanje in Vam ponujamo naslednje:'}</p>
                         <p style="font-size: 10pt; line-height: 10pt; margin: 0; mso-margin-top-alt: 0pt; mso-margin-bottom-alt: 0pt;">&nbsp;</p>
@@ -10771,6 +11260,9 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             if (cColors) tParts.push(cColors);
             if (nakladaStr) tParts.push(nakladaStr.replace(/\s+/g, '') + (isAT ? "Stk" : "kos"));
             let docTitle = (isAT ? 'ang._' : 'pon._') + tParts.join('_').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+            if (window.g_manualSaveFilename && typeof getEffectiveSaveBaseName === 'function') {
+                docTitle = getEffectiveSaveBaseName(docTitle);
+            }
             return `
                 ${htmlHeader}
                 <head><meta charset="utf-8"><title>${docTitle}</title>
@@ -11169,7 +11661,9 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
 
             let finalTotalSheets = calcRes.sheetsNeeded + finalDodatek;
             let finalSourceSheets = Math.ceil(finalTotalSheets / sourceYield);
-            let printMathString = `${calcRes.sheetsNeeded.toLocaleString('de-DE')} pol + ${finalDodatek.toLocaleString('de-DE')} pol = ${finalTotalSheets.toLocaleString('de-DE')} pol`;
+            let printMathString = (hasGivenDodatek || hasMutDodatek)
+                ? `${calcRes.sheetsNeeded.toLocaleString('de-DE')} pol + ${finalDodatek.toLocaleString('de-DE')} pol = ${finalTotalSheets.toLocaleString('de-DE')} pol`
+                : `${calcRes.sheetsNeeded.toLocaleString('de-DE')} pol + _______ pol = _______ pol`;
 
             let mutItems = parseMutationBreakdown(mutBreakdown, q, itemsPerSheet, finalDodatek, hasMutDodatek ? mutDodatekRaw : "", givenDodatekInput);
             let mutPrintRowsHtml = "";
@@ -11230,7 +11724,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     <tr>
                         <td style="width: 15%;">Ril - rilmašina:</td>
                         <td style="width: 35%;" class="bold">${rilQtyStr}</td>
-                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">delo:</span> ${rHours.toFixed(1).replace('.', ',')} h</td>
+                        <td style="white-space: nowrap; text-align: right; border-left: 1px dotted #aaa; padding-left: 10px; font-size: 10.5pt; line-height: 1.3; width: 1% !important;">delo: <strong>${rHours.toFixed(1).replace('.', ',')} h</strong></td>
                     </tr>`;
             }
             if (isChecked('f-cilinder-active')) {
@@ -11257,9 +11751,9 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 let cilLabel = cilPhases.length > 0 ? `Cilinder (${cilPhases.join(', ')}):` : 'Cilinder:';
                 finishingRowsHtml += `
                     <tr>
-                        <td style="width: 15%;">${cilLabel}</td>
-                        <td style="width: 35%;" class="bold">${cilQtyStr}</td>
-                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">priprava:</span> ${cPrepStr} &nbsp;&nbsp;&nbsp;&nbsp; <span class="bold">tisk:</span> ${cPrintHours.toFixed(1).replace('.', ',')} h</td>
+                        <td style="white-space: nowrap; padding-right: 12px;">${cilLabel}</td>
+                        <td style="white-space: nowrap; padding-right: 12px;" class="bold">${cilQtyStr}</td>
+                        <td style="white-space: nowrap; text-align: right; border-left: 1px dotted #aaa; padding-left: 10px; font-size: 10.5pt; line-height: 1.3; width: 1% !important;">priprava: <strong>${cPrepStr}</strong><br>tisk: <strong>${cPrintHours.toFixed(1).replace('.', ',')} h</strong></td>
                     </tr>`;
             }
             if (isChecked('f-zgibanje-active')) {
@@ -11275,7 +11769,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     <tr>
                         <td style="width: 15%;">Zgibanje (${folds}x):</td>
                         <td style="width: 35%;" class="bold">${zgibQtyStr}</td>
-                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">tisk:</span> ${zHours.toFixed(1).replace('.', ',')} h</td>
+                        <td style="white-space: nowrap; text-align: right; border-left: 1px dotted #aaa; padding-left: 10px; font-size: 10.5pt; line-height: 1.3; width: 1% !important;">tisk: <strong>${zHours.toFixed(1).replace('.', ',')} h</strong></td>
                     </tr>`;
             }
             // Razrez in Razrez pred tiskom sta izpustopčena po zahtevi uporabnika
@@ -11308,7 +11802,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     <tr>
                         <td style="width: 15%;">Ročno delo${qtyNote}:</td>
                         <td style="width: 35%;"></td>
-                        <td style="width: 50%; text-align: right;" class="bold"><span class="bold">delo:</span> ${extraHours.toFixed(1).replace('.', ',')} h</td>
+                        <td style="white-space: nowrap; text-align: right; border-left: 1px dotted #aaa; padding-left: 10px; font-size: 10.5pt; line-height: 1.3; width: 1% !important;">delo: <strong>${extraHours.toFixed(1).replace('.', ',')} h</strong></td>
                     </tr>`;
             }
             if (isChecked('f-dodatna-dela-active')) {
@@ -11333,6 +11827,14 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 finishingRowsHtml += `
                     <tr>
                         <td style="width: 15%;">Grafotehna:</td>
+                        <td style="width: 35%;"></td>
+                        <td style="width: 50%; text-align: right;" class="bold">/</td>
+                    </tr>`;
+            }
+            if (isChecked('f-trdavezava-active')) {
+                finishingRowsHtml += `
+                    <tr>
+                        <td style="width: 15%;">Trda vezava (tuja):</td>
                         <td style="width: 35%;"></td>
                         <td style="width: 50%; text-align: right;" class="bold">/</td>
                     </tr>`;
@@ -11448,139 +11950,146 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             }
             const defaultContent = `
                 ${mutExceedsWarningHtml}
-                <div class="header-top">
-                    <div style="width: 50%;">
-                        <div class="bold" style="font-size: 11pt;">${customer}${customerCode && customerCode !== '/' ? ` &nbsp;&nbsp;&nbsp; (Šifra stranke: ${customerCode})` : ''}</div>
-                        <div>${custAddress.replace(/\n/g, '<br>')}</div>
-                        <div>${custEmail ? custEmail + '<br>' : ''}</div>
+                <div class="dn-sheet">
+                    <!-- GLAVA -->
+                    <div class="dn-header">
+                        <div class="dn-cust">
+                            <div class="dn-cust-name">${customer}</div>
+                            ${customerCode && customerCode !== '/' ? `<div style="font-size:10pt;color:#333;">Šifra stranke: <strong>${customerCode}</strong></div>` : ''}
+                            <div>${custAddress.replace(/\n/g, '<br>')}</div>
+                            ${custEmail ? `<div>${custEmail}</div>` : ''}
+                        </div>
+                        <div class="dn-meta">
+                            <div style="font-size:12pt;color:#333;">Tiskarna <strong style="color:#000;font-size:14.5pt;">PETRIČ</strong></div>
+                            <div style="margin-top:2px;">D.N.: <strong style="font-size:21pt;font-style:italic;text-decoration:underline;">${dnNum || '______'}</strong></div>
+                            <div style="font-size:10.5pt;font-style:italic;color:#333;">${date}</div>
+                            ${orderTypeLine1 ? `<div style="font-size:11.5pt;font-weight:900;font-style:italic;text-decoration:underline;">${orderTypeLine1}</div>` : ''}
+                            ${orderTypeLine2 ? `<div style="font-size:10.5pt;font-weight:700;font-style:italic;">${orderTypeLine2}</div>` : ''}
+                        </div>
                     </div>
-                    <div style="width: 50%; text-align: right; font-size: 16px; font-weight: bold;">
-                        Tiskarna PETRIČ
+
+                    <!-- ROK & NUJNO -->
+                    <div class="dn-status">
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                            ${isUrgent ? `<span class="dn-urgent">NUJNO!</span>` : ''}
+                            <span style="font-size:12pt;">Rok izdelave: <strong class="dn-deadline">${deadline || '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'}</strong></span>
+                        </div>
+                        <div style="font-size:11pt;font-style:italic;color:#333;">Pon.: <strong style="color:#000;">${quoteNum || '/'}</strong></div>
+                    </div>
+
+                    <!-- NAZIV -->
+                    <div class="dn-title">${product}</div>
+
+                    <!-- 4 KLJUČNA POLJA -->
+                    <div class="dn-key-strip">
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Količina</div>
+                            <div class="dn-kv">${qtyDisplay}</div>
+                            <div class="dn-ks">${getStavekLabel(itemsPerSheet)}</div>
+                        </div>
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Končni format</div>
+                            <div class="dn-kv">${isProductRound() ? `Ø ${formatW} mm` : `${formatW} × ${formatH} mm`}</div>
+                            <div class="dn-ks">pola: ${sheetWCm} × ${sheetHCm} cm</div>
+                        </div>
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Tisk</div>
+                            <div class="dn-kv">${colorsDisplay}</div>
+                            <div class="dn-ks">${d.print.mType || 'S4'} • ${mPasses}× skozi stroj</div>
+                        </div>
+                        <div class="dn-key-cell">
+                            <div class="dn-kl">Material</div>
+                            <div class="dn-kv">${paperWeight ? paperWeight + 'g' : '—'}</div>
+                            <div class="dn-ks">${paperType || ''}</div>
+                        </div>
+                    </div>
+
+                    ${dnNotes ? `<div class="dn-warn">▲ OPOMBA: ${dnNotes.replace(/\n/g, '<br>')}</div>` : ''}
+
+                    <!-- 06 RAZREZ -->
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">razrez papirja</div><div class="dn-pk">06 razrez</div></div>
+                        <div class="dn-pb dn-razrez-row">
+                            <span>Iz skladišča: <span class="dn-box">${finalSourceSheets.toLocaleString('de-DE')} pol</span> <strong>${sourceWCm} × ${sourceHCm} cm ${sourceGrain}</strong></span>
+                            <span style="font-weight:900;white-space:nowrap;">→ na:</span>
+                            <span style="white-space:nowrap;"><span class="dn-box">${(hasGivenDodatek || hasMutDodatek) ? finalTotalSheets.toLocaleString('de-DE') + ' pol' : '_______ pol'}</span> <span class="dn-ul">${sheetWCm} × ${sheetHCm} cm</span> <em>(${sourceYield} iz pole)</em></span>
+                        </div>
+                    </div>
+                    ${(d.paper2 && d.paper2.enabled) ? `
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">kaširanje (2. papir)</div><div class="dn-pk">06 razrez</div></div>
+                        <div class="dn-pb dn-razrez-row">
+                            <span>Iz skladišča: <span class="dn-box">${d.paper2.sourceSheets.toLocaleString('de-DE')} pol</span> <strong>${sourceWCm} × ${sourceHCm} cm ${sourceGrain}</strong></span>
+                            <span style="font-weight:900;white-space:nowrap;">→ na:</span>
+                            <span style="white-space:nowrap;"><span class="dn-box">${d.paper2.totalSheets.toLocaleString('de-DE')} pol</span> <span class="dn-ul">${sheetWCm} × ${sheetHCm} cm</span> <em>(${d.paper2.type || 'Papir 2'} ${d.paper2.weight ? d.paper2.weight + 'g' : ''})</em></span>
+                        </div>
+                    </div>` : ''}
+
+                    <!-- PLOŠČE -->
+                    ${d.prep.plates > 0 ? `
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">priprava plošč</div><div class="dn-pk">kop. plošč</div></div>
+                        <div class="dn-pb">
+                            <span class="dn-box">${d.prep.plates} kom.</span> &nbsp;<strong>${d.print.mType || 'S4'}</strong> &nbsp;(${tiskMode})
+                            ${dnOld ? ` &nbsp;&nbsp;•&nbsp;&nbsp; Montaža kot <span class="dn-box">SDN: ${dnOld}</span>` : ''}
+                        </div>
+                    </div>` : ''}
+
+                    <!-- TISK -->
+                    <div class="dn-phase-grid">
+                        <div class="dn-pl"><div class="dn-ps">of. tisk / priprava</div><div class="dn-pk">${d.print.mType || 'S4'}</div></div>
+                        <div class="dn-pb">
+                            ${mutPrintRowsHtml ? mutPrintRowsHtml : `<div class="dn-run-inline"><strong>1. forma:</strong> ${printMathString} &nbsp;<em>(${mPasses}× skozi stroj)</em></div>`}
+                        </div>
+                        <div class="dn-pt">priprava: <strong>${prepTimeStr}</strong><br>tisk: <strong>${roundedPrintTime.toFixed(1).replace('.', ',')} h</strong></div>
+                    </div>
+
+                    <!-- DODELAVA (UV lak tuja, cilinder, ril, zgibanje, plastifikacija, personalizacija, ...) -->
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">dodelava</div><div class="dn-pk">Dodelava</div></div>
+                        <div class="dn-pb">
+                            <div style="font-weight:900;margin-bottom:3px;">${finishList ? finishList : 'Brez posebne dodelave'}</div>
+                            ${finishingRowsHtml ? `<table class="dn-fin-table">${finishingRowsHtml}</table>` : ''}
+                            <div style="width:100%; min-height:20px; margin-top:3px; padding:1px 0; font-size:11pt; font-weight:700;"></div>
+                            ${hasTool ? `<div class="dn-warn" style="margin-top:4px;">▲ ORODJE: izdelava novega orodja Smole Branko</div>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- PAKIRANJE -->
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">pakiranje</div><div class="dn-pk">Pakiranje</div></div>
+                        <div class="dn-pb" style="font-weight:800;">${packaging || '&nbsp;'}</div>
+                    </div>
+
+                    <!-- DOSTAVA -->
+                    <div class="dn-phase">
+                        <div class="dn-pl"><div class="dn-ps">dostava</div><div class="dn-pk">Dostava</div></div>
+                        <div class="dn-pb" style="font-weight:800;">${deliveryAddress ? deliveryAddress.replace(/\n/g, '<br>') : '&nbsp;'}</div>
+                    </div>
+
+                    <!-- PORABA MATERIALA -->
+                    <div class="dn-phase" style="border-bottom:none;">
+                        <div class="dn-pl"><div class="dn-ps">Poraba</div><div class="dn-pk" style="font-size:12.5pt;">Material</div></div>
+                        <div class="dn-pb">
+                            <table class="dn-mat-table">
+                                ${d.prep.plates > 0 ? `<tr><td>of. plošče — <strong>${d.print.mType || 'S4'}</strong></td><td style="text-align:right;"><span class="dn-box">${d.prep.plates} kos</span></td></tr>` : ''}
+                                <tr><td>${materialCode ? `<strong>[${materialCode}]</strong> ` : ''}${paperWeight ? paperWeight + 'g ' : ''}${paperType} <strong>${sourceWCm} × ${sourceHCm} cm ${sourceGrain}</strong></td><td style="text-align:right;"><span class="dn-box">${finalSourceSheets.toLocaleString('de-DE')} pol</span></td></tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- SPODNJE OPOMBE + NOGA -->
+                    <div class="dn-bottom-tags">
+                        <span class="dn-tag">IZDOBAVITI TOČNO NAROČENO KOLIČINO!</span>
+                        <span class="dn-tag">Obvezno par vzorcev tiskovine v nalog!</span>
+                    </div>
+                    <div class="dn-footer">
+                        <span>Pon.: <strong>${quoteNum || '/'}</strong></span>
+                        <span>Kos: <strong>${formatPrice(calcRes.perItemFinal, 4)}</strong></span>
+                        <span>1.000 kos: <strong>${formatPrice(calcRes.perItemFinal * 1000, 2)}</strong></span>
+                        <span>Skupaj: <strong>${formatPrice(calcRes.totalPrice, 2)}</strong></span>
                     </div>
                 </div>
-                <table style="margin-top: 10px;">
-                    <tr>
-                        <td style="width: 50%;">
-                            <div style="font-size: 18px;">Rok izdelave: <span class="bold">${deadline}</span> ${isUrgent ? '<span class="bold" style="color: #ef4444; font-size: 22px; margin-left: 10px;">🚨 NUJNO!</span>' : ''}</div>
-                        </td>
-                        <td style="width: 50%; text-align: right; vertical-align: top;">
-                            <div class="bold" style="font-size: 28px; font-style: italic; text-decoration: underline; margin-bottom: 2px;">D.N.: ${dnNum}</div>
-                            <div class="bold" style="font-size: 16px; font-style: italic; margin-bottom: 0px;">${date}</div>
-                            <div style="line-height: 1.3;">
-                                ${orderTypeLine1 ? `<div class="bold" style="font-size: 16px; font-style: italic; text-decoration: underline;">${orderTypeLine1}</div>` : ''}
-                                ${orderTypeLine2 ? `<div class="bold" style="font-size: 16px; font-style: italic;">${orderTypeLine2}</div>` : ''}
-                            </div>
-                        </td>
-                    </tr>
-                </table>
-                <table style="margin-top: 10px; width: 100%;">
-                    <tr>
-                        <td class="bold" style="font-size: 20px; width: 50%;">${product}</td>
-                        <td style="width: 50%; text-align: right; font-size: 18px;"></td>
-                    </tr>
-                </table>
-                <table style="margin-top: 5px; width: 100%;">
-                    <tr><td style="width: 15%;">Količina:</td><td class="bold" style="font-size: 11pt;">${qtyDisplay}</td></tr>
-                    <tr><td>Format:</td><td class="bold">${isProductRound() ? `Ø ${formatW} mm` : `${formatW} x ${formatH} mm`}</td></tr>
-                    <tr><td>Tisk:</td><td class="bold">${colorsDisplay}</td></tr>
-                    <tr><td>Material:</td><td class="bold">${paperWeight ? paperWeight + 'g ' : ''}${paperType}</td></tr>
-                </table>
-                ${dnNotes ? `
-                <table style="margin-top: 5px; width: 100%;">
-                    <tr>
-                        <td style="width: 15%; vertical-align: top;"><span class="bold">Opis / pripombe:</span></td>
-                        <td class="bold" style="white-space: pre-wrap; font-size: 11pt;">${dnNotes}</td>
-                    </tr>
-                </table>
-                ` : ''}
-                <div class="row-divider"></div>
-                <table>
-                    <tr>
-                        <td style="width: 15%; vertical-align: top;">06 razrez:</td>
-                        <td class="bold">
-                            ${finalSourceSheets.toLocaleString('de-DE')} pol &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${sourceWCm} x ${sourceHCm} cm ${sourceGrain} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; na &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
-                            <div style="display: inline-block; vertical-align: top;">
-                                ${finalTotalSheets.toLocaleString('de-DE')} pol ${sheetWCm} x ${sheetHCm} cm &nbsp;&nbsp; (${sourceYield} iz pole)
-                                <div style="font-weight: bold; margin-top: 2px;">(${getStavekLabel(itemsPerSheet)})</div>
-                            </div>
-                        </td>
-                    </tr>
-                    ${(d.paper2 && d.paper2.enabled) ? `
-                    <tr>
-                        <td style="width: 15%; vertical-align: top;">06 razrez 2. papir (kaširanje):</td>
-                        <td class="bold" style="color: #0284c7;">
-                            ${d.paper2.sourceSheets.toLocaleString('de-DE')} pol &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${sourceWCm} x ${sourceHCm} cm ${sourceGrain} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; na &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 
-                            <div style="display: inline-block; vertical-align: top;">
-                                ${d.paper2.totalSheets.toLocaleString('de-DE')} pol ${sheetWCm} x ${sheetHCm} cm &nbsp;&nbsp; (${d.paper2.type || 'Papir 2'} ${d.paper2.weight ? d.paper2.weight + 'g' : ''})
-                            </div>
-                        </td>
-                    </tr>
-                    ` : ''}
-                </table>
-                <table style="margin-top: 5px; width: 100%;">
-                    <tr>
-                        <td style="width: 15%; font-weight: bold;"><strong>${d.print.mType || 'S4'}</strong> priprava:</td>
-                        <td class="bold" style="width: 55%;">${tiskMode}</td>
-                        <td style="width: 30%; text-align: right;" class="bold" colspan="2"><span class="bold">priprava:</span> ${prepTimeStr}</td>
-                    </tr>
-                    <tr>
-                        <td style="vertical-align: top;">Tisk:</td>
-                        <td class="bold" style="width: 55%;">
-                            ${mutPrintRowsHtml ? mutPrintRowsHtml : `${printMathString} &nbsp;&nbsp; (${mPasses}x skozi stroj)`}
-                        </td>
-                        <td style="width: 30%; text-align: right; vertical-align: top;" class="bold" colspan="2"><span class="bold">tisk:</span> ${roundedPrintTime.toFixed(1).replace('.', ',')} h</td>
-                    </tr>
-                </table>
-                <div class="row-divider"></div>
-                <table style="width: 100%;">
-                    <tr>
-                        <td style="width: 15%;">Dodelava:</td>
-                        <td class="bold" style="width: 85%; white-space: nowrap;" colspan="2">${finishList ? finishList : 'Brez posebne dodelave'}</td>
-                    </tr>
-                    ${finishingRowsHtml}
-                    ${hasTool ? `
-                    <tr>
-                        <td style="width: 15%; padding-top: 5px; color: #ef4444; font-weight: bold;">Orodje:</td>
-                        <td class="bold" style="width: 35%; padding-top: 5px; color: #ef4444; font-weight: bold;">izdelava novega orodja Smole Branko</td>
-                        <td style="width: 50%; text-align: right;"></td>
-                    </tr>
-                    ` : ''}
-                    <tr style="font-size: 11pt; font-weight: bold;">
-                        <td style="width: 15%; padding-top: 2px; font-size: 11pt;" class="bold">Pakiranje:</td>
-                        <td class="bold" style="width: 35%; padding-top: 2px; font-size: 11pt;">${packaging}</td>
-                        <td style="width: 50%; text-align: right;"></td>
-                    </tr>
-                </table>
-                <div class="row-divider"></div>
-                <div class="bold" style="margin-bottom: 5px; font-size: 11pt;">Poraba materiala:</div>
-                <table style="width: 100%;">
-                    <tr>
-                        <td style="font-size: 11pt;">of. plošče (<strong>${d.print.mType || 'S4'}</strong>):</td>
-                        <td style="text-align: right; font-size: 11pt;" class="bold">${d.prep.plates} kos</td>
-                    </tr>
-                    <tr style="font-size: 17px; font-weight: bold;">
-                        <td style="font-size: 17px;" class="bold">${materialCode ? '[' + materialCode + '] ' : ''}Papir (${sourceWCm} x ${sourceHCm} cm ${sourceGrain}) - ${paperWeight ? paperWeight + 'g ' : ''}${paperType}:</td>
-                        <td style="text-align: right; font-size: 17px;" class="bold">${finalSourceSheets.toLocaleString('de-DE')} pol</td>
-                    </tr>
-                </table>
-                <div class="row-divider"></div>
-                <table>
-                    <tr>
-                        <td style="font-size: 11pt;" class="bold">Izdobaviti točno naročeno količino!</td>
-                    </tr>
-                    <tr>
-                        <td style="font-size: 11pt;">Obvezno par vzorcev tiskovine v nalog!</td>
-                    </tr>
-                </table>
-                <div class="row-divider"></div>
-                <table style="width: 100%; margin-bottom: 5px; font-size: 11pt;">
-                    <tr>
-                        <td style="width: 20%; white-space: nowrap;"><span class="bold">Št. ponudbe:</span> ${quoteNum || '/'}</td>
-                        <td style="width: 25%; text-align: center; white-space: nowrap;"><span class="bold">Cena za kos:</span> ${formatPrice(calcRes.perItemFinal, 4)}</td>
-                        <td style="width: 30%; text-align: center; white-space: nowrap;"><span class="bold">Cena za 1000 kos:</span> ${formatPrice(calcRes.perItemFinal * 1000, 2)}</td>
-                        <td style="width: 25%; text-align: right; white-space: nowrap;"><span class="bold">Skupaj:</span> ${formatPrice(calcRes.totalPrice, 2)}</td>
-                    </tr>
-                </table>
             `;
             let contentToRender = g_editedWorkOrderHTML ? g_editedWorkOrderHTML : defaultContent;
             const qW = document.getElementById('width') ? document.getElementById('width').value : '';
@@ -11604,15 +12113,47 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 <meta charset="utf-8">
                 <title>${docTitle}</title>
                 <style>
-                    @page { size: A4 portrait; margin: 10mm; }
-                    body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.3; color: #000; margin: 0; padding: 0; }
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 3px; font-size: 11pt; }
+                    @page { size: A4 portrait; margin: 6mm 8mm; }
+                    * { box-sizing: border-box; }
+                    body { font-family: Arial, Helvetica, sans-serif; font-size: 11.5pt; line-height: 1.35; color: #000; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    table { width: 100%; border-collapse: collapse; margin: 0; font-size: 11pt; }
                     td, th { padding: 2px 4px; vertical-align: top; }
-                    .main-table th { background: #eee; border: 1px solid #ccc; font-size: 11pt; font-family: Arial, sans-serif; }
-                    .main-table td { border: 1px solid #ccc; }
-                    .header-top { display: flex; justify-content: space-between; border-bottom: 1px solid #000; padding-bottom: 4px; margin-bottom: 4px; }
                     .bold { font-weight: bold; }
-                    .row-divider { border-top: 1px dashed #000; margin: 4px 0; }
+                    .row-divider { border-top: 1.5px solid #000; margin: 5px 0; }
+                    .dn-sheet { width: 100%; color: #000; }
+                    .dn-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 7px; }
+                    .dn-cust { font-size: 11pt; line-height: 1.3; }
+                    .dn-cust-name { font-size: 14pt; font-weight: 900; }
+                    .dn-meta { text-align: right; line-height: 1.25; }
+                    .dn-status { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+                    .dn-urgent { display: inline-block; background: #000; color: #fff; font-size: 12pt; font-weight: 900; padding: 2px 10px; letter-spacing: 0.6px; }
+                    .dn-deadline { font-size: 13.5pt; border: 2px solid #000; padding: 1px 8px; }
+                    .dn-title { font-size: 17pt; font-weight: 900; margin: 4px 0 6px 0; }
+                    .dn-key-strip { display: grid; grid-template-columns: 1fr 1.25fr 1fr 1.1fr; border-top: 2px solid #000; border-bottom: 2px solid #000; margin-bottom: 6px; }
+                    .dn-key-cell { padding: 6px 9px; border-right: 1px solid #999; }
+                    .dn-key-cell:last-child { border-right: none; }
+                    .dn-kl { font-size: 8.5pt; color: #444; text-transform: uppercase; letter-spacing: 0.3px; }
+                    .dn-kv { font-size: 13.5pt; font-weight: 900; font-style: italic; line-height: 1.15; margin-top: 1px; }
+                    .dn-ks { font-size: 10pt; margin-top: 2px; }
+                    .dn-warn { margin: 5px 0; padding: 5px 9px; border: 2px solid #000; border-left: 6px solid #000; background: #f3f4f6; font-size: 11.5pt; font-weight: 900; font-style: italic; }
+                    .dn-phase { display: grid; grid-template-columns: 102px 1fr; gap: 10px; border-bottom: 1px solid #aaa; padding: 6px 0; align-items: start; break-inside: avoid; }
+                    .dn-phase-grid { display: grid; grid-template-columns: 102px 1fr auto; gap: 10px; border-bottom: 1px solid #aaa; padding: 6px 0; align-items: start; break-inside: avoid; }
+                    .dn-ps { font-size: 8.5pt; font-style: italic; color: #444; line-height: 1.15; }
+                    .dn-pk { font-size: 11.5pt; font-weight: 900; font-style: italic; line-height: 1.2; }
+                    .dn-pb { font-size: 11.5pt; line-height: 1.35; }
+                    .dn-pt { font-size: 10.5pt; text-align: right; white-space: nowrap; border-left: 1px dotted #aaa; padding-left: 10px; line-height: 1.3; }
+                    .dn-razrez-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; flex-wrap: wrap; }
+                    .dn-run-inline { font-size: 12.5pt; font-weight: 800; font-style: italic; }
+                    .dn-box { display: inline-block; border: 1.6px solid #000; padding: 0 6px; font-weight: 900; font-style: italic; font-size: 11.5pt; line-height: 1.28; }
+                    .dn-ul { font-weight: 800; font-style: italic; text-decoration: underline; }
+                    .dn-fin-table { table-layout: auto; width: 100%; } .dn-fin-table td { width: auto !important; padding: 2px 6px 2px 0; border-bottom: 1px dotted #bbb; font-size: 11pt; } .dn-fin-table td:last-child { white-space: nowrap; text-align: right; padding-right: 0; }
+                    .dn-fin-table tr:last-child td { border-bottom: none; }
+                    .dn-mat-table td { padding: 3px 4px; border-bottom: 1px dotted #bbb; font-size: 11.5pt; }
+                    .dn-mat-table tr:last-child td { border-bottom: none; }
+                    .dn-bottom-tags { display: flex; justify-content: space-between; gap: 8px; border-top: 2px solid #000; margin-top: 7px; padding-top: 6px; }
+                    .dn-tag { border: 1.6px solid #000; padding: 2px 8px; font-size: 10pt; font-weight: 900; }
+                    .dn-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-top: 1px solid #999; margin-top: 5px; padding-top: 4px; font-size: 10.5pt; color: #333; }
+                    .dn-footer strong { color: #000; }
                     @media print {
                         .no-print { display: none !important; }
                         html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; }
@@ -11620,7 +12161,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     }
                     .editable-area { max-width: 210mm; width: 100%; margin: 0 auto; box-sizing: border-box; height: auto; overflow: visible; word-wrap: break-word; overflow-wrap: break-word; }
                     .editable-area:focus { outline: 2px dashed #3b82f6; background-color: #eff6ff; }
-                    .editable-area p, .editable-area div:not(.header-top) { margin: 0; padding: 0; }
+                    .editable-area p, .editable-area div:not(.header-top):not(.dn-header):not(.dn-status):not(.dn-key-strip):not(.dn-phase):not(.dn-phase-grid):not(.dn-razrez-row):not(.dn-bottom-tags):not(.dn-footer) { margin: 0; padding: 0; }
                     .editable-area.waiting-for-paste { cursor: cell !important; outline: 3px dashed #eab308 !important; background-color: #fffbeb !important; }
 </style>
             </head>
@@ -11690,7 +12231,32 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     if (area) {
                         const sync = () => {
                             if (window.opener && !window.opener.closed) {
-                                window.opener.g_editedWorkOrderHTML = area.innerHTML;
+                                const op = window.opener;
+                                op.g_editedWorkOrderHTML = area.innerHTML;
+                                try {
+                                    // Samodejno zapiši urejen DN tudi v trenutno aktivno postavko košarice
+                                    if (typeof op.saveEditedWorkOrderToActiveBasketItem === 'function') {
+                                        op.saveEditedWorkOrderToActiveBasketItem(area.innerHTML);
+                                    } else {
+                                        const bList = op.quoteBasket || (typeof op.g_quoteBasket !== 'undefined' ? op.g_quoteBasket : null);
+                                        if (Array.isArray(bList) && bList.length > 0) {
+                                            const activeId = op.g_activeBasketItemId || op.activeBasketItemId;
+                                            let targetItem = null;
+                                            if (activeId !== undefined && activeId !== null && activeId !== '') {
+                                                targetItem = bList.find(it => String(it.id) === String(activeId));
+                                            }
+                                            if (!targetItem) {
+                                                targetItem = bList.find(it => it && it.isSelected);
+                                            }
+                                            if (targetItem) {
+                                                if (!targetItem.snapshot) targetItem.snapshot = {};
+                                                targetItem.snapshot.editedWorkOrderHTML = area.innerHTML;
+                                                try { op.localStorage.setItem('petric_quote_basket', JSON.stringify(bList)); } catch (_lsErr) {}
+                                            }
+                                        }
+                                    }
+                                    if (typeof op.saveDraftToLocalStorage === 'function') op.saveDraftToLocalStorage();
+                                } catch (_e) {}
                             }
                         };
                         area.addEventListener('click', function(e) {
@@ -11820,6 +12386,36 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 let finishCost = d.finish ? d.finish.cost : (calcRes.finishCost || 0);
                 let totalPrice = calcRes.totalPrice || calcRes.total || 0;
                 let perItem = calcRes.perItem || (totalPrice / q);
+                let split = computeCostSplit(d, totalPrice);
+
+                let splitSummaryHtml = `
+                    <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;">
+                        <div style="font-weight: bold; color: #0f172a; margin-bottom: 6px; font-size: 10.5pt;">Razdelitev proizvodnih stroškov</div>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 10pt; text-align: center;" cellpadding="5">
+                            <tr>
+                                <td style="width: 33.3%; background: #eff6ff; border: 1px solid #bfdbfe;">
+                                    <div style="font-size: 8.5pt; color: #1d4ed8; text-transform: uppercase;">Material</div>
+                                    <div style="font-size: 11.5pt; font-weight: bold; color: #1e3a8a;">${formatPrice(split.material)}</div>
+                                    <div style="font-size: 8.5pt; color: #475569;">${split.pMat.toFixed(1).replace('.', ',')} %</div>
+                                </td>
+                                <td style="width: 33.3%; background: #ecfdf5; border: 1px solid #a7f3d0;">
+                                    <div style="font-size: 8.5pt; color: #047857; text-transform: uppercase;">Lastno delo</div>
+                                    <div style="font-size: 11.5pt; font-weight: bold; color: #065f46;">${formatPrice(split.labor)}</div>
+                                    <div style="font-size: 8.5pt; color: #475569;">${split.pLabor.toFixed(1).replace('.', ',')} %</div>
+                                    ${(Math.abs(parseFloat(document.getElementById('calc-margin')?.value) || 0) >= 0.01 && Math.abs(split.margin) >= 0.01) ? `<div style="font-size: 7.5pt; color: #64748b; margin-top: 2px;">vklj. marža: ${split.margin >= 0 ? '+' : ''}${formatPrice(split.margin)}</div>` : ''}
+                                </td>
+                                <td style="width: 33.3%; background: #fff7ed; border: 1px solid #fed7aa;">
+                                    <div style="font-size: 8.5pt; color: #c2410c; text-transform: uppercase;">Tuje storitve</div>
+                                    <div style="font-size: 11.5pt; font-weight: bold; color: #9a3412;">${formatPrice(split.coop)}</div>
+                                    <div style="font-size: 8.5pt; color: #475569;">${split.pCoop.toFixed(1).replace('.', ',')} %</div>
+                                </td>
+                            </tr>
+                        </table>
+                        <div style="margin-top: 5px; font-size: 8pt; color: #64748b;">
+                            Material = papir, tiskarske plošče, orodje/kliše, špirale/vrvice, embalaža (škatle, palete), dostava
+                        </div>
+                    </div>
+                `;
 
                 let matHtml = `
                     <div style="margin-bottom: 15px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
@@ -11881,15 +12477,34 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
 
                 let finishItemsHtml = '';
                 if (d.finish && d.finish.items && Array.isArray(d.finish.items)) {
-                    finishItemsHtml = d.finish.items.map(item => `
+                    finishItemsHtml = d.finish.items.map(item => {
+                        let catLabel = 'Lastno delo';
+                        let catColor = '#047857';
+                        let catBg = '#ecfdf5';
+                        if (typeof item.materialCost === 'number' && typeof item.coopCost === 'number' && item.materialCost > 0 && item.coopCost > 0) {
+                            catLabel = `Material ${formatPrice(item.materialCost)} / Tuje ${formatPrice(item.coopCost)}`;
+                            catColor = '#c2410c';
+                            catBg = '#fff7ed';
+                        } else if (item.category === 'material') {
+                            catLabel = 'Material';
+                            catColor = '#1d4ed8';
+                            catBg = '#eff6ff';
+                        } else if (item.category === 'coop') {
+                            catLabel = 'Tuje storitve';
+                            catColor = '#c2410c';
+                            catBg = '#fff7ed';
+                        }
+                        return `
                         <tr style="border-bottom: 1px dashed #e2e8f0;">
                             <td>
-                                <strong>${item.name}</strong><br>
+                                <strong>${item.name}</strong>
+                                <span style="font-size: 8pt; color: ${catColor}; background: ${catBg}; padding: 1px 5px; border-radius: 3px; margin-left: 5px; border: 1px solid #e2e8f0;">${catLabel}</span><br>
                                 <span style="font-size: 8.5pt; color: #64748b;">${item.breakdown || ''}</span>
                             </td>
                             <td style="text-align: right; font-weight: bold; vertical-align: top;">${formatPrice(item.cost)}</td>
                         </tr>
-                    `).join('');
+                    `;
+                    }).join('');
                 }
 
                 let finishHtml = `
@@ -11949,6 +12564,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                         <h3 style="margin-top: 0; color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 5px; font-size: 13pt;">
                             Specifikacija za naklado: <span style="color: #0284c7;">${q.toLocaleString('sl-SI')} kos</span>
                         </h3>
+                        ${splitSummaryHtml}
                         ${matHtml}
                         ${printHtml}
                         ${finishHtml}
@@ -12051,8 +12667,30 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 alert("Napaka pri generiranju delovnega naloga: " + e.message);
             }
         }
+        function checkForeignBasketBeforeQuote() {
+            if (typeof quoteBasket !== 'undefined' && Array.isArray(quoteBasket) && quoteBasket.length > 0 &&
+                g_activeBasketItemId === null &&
+                !quoteBasket.some(it => (it.type || '').toLowerCase().includes('pola'))) {
+                const names = quoteBasket.map(it => it.name || it.type || 'postavka').slice(0, 4).join(', ');
+                const clearOld = confirm(
+                    `V košarici so še stare postavke iz drugega kalkulatorja (${names}).\n\n` +
+                    `Klikni "V redu", da izprazniš košarico in odpreš ponudbo za TRENUTNO kalkulacijo POLA.\n` +
+                    `Klikni "Prekliči", če želiš vseeno izpisati postavke iz košarice.`
+                );
+                if (clearOld) {
+                    if (g_basketSyncTimer) { clearTimeout(g_basketSyncTimer); g_basketSyncTimer = null; }
+                    quoteBasket = [];
+                    g_activeBasketItemId = null;
+                    localStorage.setItem('petric_quote_basket', JSON.stringify(quoteBasket));
+                    g_editedQuoteHTML = '';
+                    g_editedQuoteATHTML = '';
+                    if (typeof renderBasket === 'function') renderBasket();
+                }
+            }
+        }
         function printQuoteAT() {
             try {
+                checkForeignBasketBeforeQuote();
                 const html = getQuoteHTML(false, '', false, true);
                 const printWindow = window.open('', '', 'width=800,height=900');
                 if (printWindow) {
@@ -12069,6 +12707,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
         }
         function printQuote() {
             try {
+                checkForeignBasketBeforeQuote();
                 const html = getQuoteHTML(false, '', false);
                 const printWindow = window.open('', '', 'width=850,height=900');
                 if (!printWindow) {
@@ -12108,6 +12747,10 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             }
         }
         function generateQuoteWordFilename(isAT = false) {
+            if (window.g_manualSaveFilename && typeof getEffectiveSaveBaseName === 'function') {
+                const customBase = getEffectiveSaveBaseName('');
+                if (customBase) return customBase + '.doc';
+            }
             let _gv = id => { let el = document.getElementById(id); return el ? el.value : ''; };
             let rawQuoteNum = (_gv('calc-quote-number') || '').replace(/[\/\\]/g, '-').trim();
             let cleanNum = rawQuoteNum.replace(/^(pon\.|ang\.|pon|ang)/i, '').trim();
@@ -12269,7 +12912,10 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 const fMode = document.getElementById('item-orientation') ? document.getElementById('item-orientation').value : 'auto';
                 let sheetW, sheetH;
                 const mFormat = document.getElementById('machine-format').value;
-                if (mFormat !== 'auto') {
+                if (mFormat === 'custom') {
+                    const s = getCustomSourceSheet();
+                    if (s) { sheetW = s.w; sheetH = s.h; }
+                } else if (mFormat !== 'auto') {
                     const s = sheets.find(sh => sh.name === mFormat);
                     if (s) { sheetW = s.w; sheetH = s.h; }
                 }
@@ -12333,7 +12979,10 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             const container = document.getElementById('manual-canvas-container');
             let sheetW, sheetH;
             const mFormat = document.getElementById('machine-format').value;
-            if (mFormat !== 'auto') {
+            if (mFormat === 'custom') {
+                const s = getCustomSourceSheet();
+                if (s) { sheetW = s.w; sheetH = s.h; }
+            } else if (mFormat !== 'auto') {
                 const s = sheets.find(sh => sh.name === mFormat);
                 if (s) { sheetW = s.w; sheetH = s.h; }
             }
@@ -12672,7 +13321,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
     <div class="sticky-footer" style="flex-wrap: wrap; gap: 1rem;">
         <!-- FAZE DELA (RAZČLENITEV STROŠKOV) -->
         <div
-            style="display: flex; gap: 1.2rem; margin-right: auto; padding-right: 1.5rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap;">
+            style="display: flex; gap: 1.2rem; padding-right: 1.2rem; border-right: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap;">
             <div class="sticky-price-item">
                 <div class="sticky-price-label">Papir</div>
                 <div class="sticky-price-value" id="sticky-p-paper" style="font-size: 0.95rem; color: #94a3b8;">0.00
@@ -12693,6 +13342,16 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 <div class="sticky-price-value" id="sticky-p-finish" style="font-size: 0.95rem; color: #94a3b8;">0.00
                 </div>
             </div>
+        </div>
+        <!-- PREDOGLED IN UREJANJE IMENA DATOTEKE PONUDBE -->
+        <div style="flex: 1; min-width: 220px; max-width: 560px; display: flex; flex-direction: column; justify-content: center; padding: 0 0.75rem; border-right: 1px solid rgba(255,255,255,0.1);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px;">
+                <span class="sticky-price-label" style="margin: 0; color: #94a3b8;">IME SHRANJENE PONUDBE <span id="sticky-filename-mode" style="color: #34d399; font-weight: 700;">(Avto)</span></span>
+                <button type="button" id="btn-reset-save-filename" onclick="resetManualSaveFilename()" style="display: none; background: rgba(59,130,246,0.2); border: 1px solid rgba(59,130,246,0.5); color: #93c5fd; border-radius: 4px; padding: 1px 6px; font-size: 0.68rem; font-weight: 700; cursor: pointer;" title="Ponastavi na samodejno ime">↺ Avto</button>
+            </div>
+            <input type="text" id="sticky-save-filename" oninput="onManualSaveFilenameInput(this)" placeholder="Samodejno ime ponudbe..."
+                style="width: 100%; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 6px; color: #e2e8f0; padding: 4px 8px; font-size: 0.82rem; font-weight: 600; box-sizing: border-box;"
+                title="Ime datoteke, pod katerim bo shranjena ponudba (.json in .doc). Po potrebi lahko neposredno spremenite.">
         </div>
         <div class="sticky-price-item">
             <div class="sticky-price-label">Naklada</div>
@@ -12743,6 +13402,92 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
         </div>
         <div id="debug-log" style="display: none;"></div>
     </div>
+    <script>
+        window.g_manualSaveFilename = false;
+
+        function computeAutoSaveBaseName() {
+            const gv = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+            let s_naklada = (gv('ordered-quantity') || gv('quantity') || '').replace(/\s+/g, '').replace(/,/g, '-');
+            if (typeof quoteBasket !== 'undefined' && quoteBasket && quoteBasket.length > 0) {
+                let bQtys = [];
+                quoteBasket.forEach(it => {
+                    (it.quantities || []).forEach(q => {
+                        let qv = q.qty;
+                        if (qv !== undefined && qv !== null && !bQtys.includes(qv)) bQtys.push(qv);
+                    });
+                });
+                if (bQtys.length > 0) s_naklada = bQtys.join('-');
+            }
+            if (s_naklada) s_naklada = 'nakl.' + s_naklada;
+
+            const cFront = gv('calc-color-front') || '0';
+            const cBack = gv('calc-color-back') || '0';
+            const cColors = (cFront === '0' && cBack === '0') ? '' : ('b' + cFront + cBack);
+
+            const quoteNum = (gv('calc-quote-number') || '').replace(/[\/\\]/g, '-').trim();
+            const s_ponudba = quoteNum ? ('pon.' + quoteNum) : '';
+            const customer = (gv('calc-customer') || '').trim();
+            const izdelek = (gv('calc-project-name') || '').trim();
+
+            const tParts = [s_ponudba, customer, izdelek, s_naklada, cColors].filter(Boolean);
+            return (tParts.length > 0 ? tParts.join('_') : 'ponudba').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+        }
+
+        function updateStickyFilenamePreview() {
+            const inp = document.getElementById('sticky-save-filename');
+            if (!inp || window.g_manualSaveFilename) return;
+            inp.value = computeAutoSaveBaseName();
+        }
+
+        function onManualSaveFilenameInput(el) {
+            const val = (el.value || '').trim();
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (!val) {
+                window.g_manualSaveFilename = false;
+                if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+                if (resetBtn) resetBtn.style.display = 'none';
+                el.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+            } else {
+                window.g_manualSaveFilename = true;
+                if (modeEl) { modeEl.textContent = '(Ročno)'; modeEl.style.color = '#fbbf24'; }
+                if (resetBtn) resetBtn.style.display = 'inline-block';
+                el.style.borderColor = '#fbbf24';
+            }
+        }
+
+        function resetManualSaveFilename() {
+            window.g_manualSaveFilename = false;
+            const inp = document.getElementById('sticky-save-filename');
+            const modeEl = document.getElementById('sticky-filename-mode');
+            const resetBtn = document.getElementById('btn-reset-save-filename');
+            if (modeEl) { modeEl.textContent = '(Avto)'; modeEl.style.color = '#34d399'; }
+            if (resetBtn) resetBtn.style.display = 'none';
+            if (inp) {
+                inp.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+                inp.value = computeAutoSaveBaseName();
+            }
+        }
+
+        function getEffectiveSaveBaseName(fallbackBase) {
+            const inp = document.getElementById('sticky-save-filename');
+            if (window.g_manualSaveFilename && inp && inp.value.trim()) {
+                return inp.value.trim().replace(/\.(json|doc|docx)$/i, '').replace(/[/\\?%*:|"<> \t]/g, '_').replace(/_+/g, '_');
+            }
+            return fallbackBase || computeAutoSaveBaseName();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            ['calc-quote-number', 'calc-customer', 'calc-project-name', 'quantity', 'ordered-quantity', 'calc-color-front', 'calc-color-back'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', updateStickyFilenamePreview);
+                    el.addEventListener('change', updateStickyFilenamePreview);
+                }
+            });
+            setTimeout(updateStickyFilenamePreview, 300);
+        });
+    </script>
     <!-- MANUAL EDITOR MODAL (Original) -->
     <div id="manual-editor-modal"
         style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 10000; backdrop-filter: blur(8px); flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
@@ -14293,7 +15038,10 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             const materials = (seed && seed.materials) || [];
             const baseMovements = (seed && seed.movements) || [];
             const newMovements = (stateMovs && Array.isArray(stateMovs.newMovements)) ? stateMovs.newMovements : [];
-            const allMovs = baseMovements.concat(newMovements);
+            const movChanges = (stateMovs && stateMovs.movementChanges && typeof stateMovs.movementChanges === 'object' && !Array.isArray(stateMovs.movementChanges)) ? stateMovs.movementChanges : {};
+            const allMovs = baseMovements.concat(newMovements)
+                .filter(x => !(x && x.id !== undefined && movChanges[x.id] && movChanges[x.id].deleted))
+                .map(x => (x && x.id !== undefined && movChanges[x.id] && movChanges[x.id].record) ? movChanges[x.id].record : x);
 
             const rollover = (yState && yState.rollovers && yState.activeYear) ? yState.rollovers[String(yState.activeYear)] : null;
             const invFinalized = !!(invState && invState.finalized);
@@ -14550,9 +15298,9 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     }
                 }
 
-                // 3. Rezervno (če je pola2.html odprta samostojno zunaj PETRIČ.KALKULACIJE2): preberemo ZALOGA_MATERIALA v30.html
+                // 3. Rezervno (če je pola2.html odprta samostojno zunaj PETRIČ.KALKULACIJE2): preberemo ZALOGA_MATERIALA v32.html
                 if (!loaded) {
-                    const candidateFiles = ['ZALOGA_MATERIALA v30.html', 'zaloga2.html'];
+                    const candidateFiles = ['ZALOGA_MATERIALA v32.html', 'ZALOGA_MATERIALA v30.html', 'zaloga2.html'];
                     for (const cPath of candidateFiles) {
                         try {
                             const localRes = await fetch(cPath + '?t=' + Date.now());
@@ -14596,7 +15344,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 if (userTriggered && !loaded) {
                     const confirmManual = confirm(
                         "Trenutne zaloge iz zavihka ZALOGA ni bilo mogoče samodejno prebrati.\n\n" +
-                        "Ali želite ročno izbrati datoteko ZALOGA_MATERIALA v30.html?"
+                        "Ali želite ročno izbrati datoteko ZALOGA_MATERIALA v32.html?"
                     );
                     if (confirmManual) {
                         loadStockFile();
@@ -14701,7 +15449,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
         function parseAndSaveExcelStock(buffer) {
             try {
                 if (typeof XLSX === 'undefined') {
-                    alert("Za branje Excel (.xlsx) datotek je potreben spletni modul XLSX.\n\nProsimo izberite datoteko 'ZALOGA_MATERIALA v30.html' ali JSON.");
+                    alert("Za branje Excel (.xlsx) datotek je potreben spletni modul XLSX.\n\nProsimo izberite datoteko 'ZALOGA_MATERIALA v32.html' ali JSON.");
                     return;
                 }
                 const wb = XLSX.read(new Uint8Array(buffer), { type: 'array' });
@@ -14806,7 +15554,18 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                     return;
                 }
                 let data = JSON.parse(content);
-                // Varnostna kopija nove zaloge v30: { version: 'v30', state, ... }
+                // Varnostna kopija nove zaloge v32 / v30
+                if (data && Array.isArray(data.newMovements)) {
+                    localStorage.setItem('zaloga_materiala_v1', JSON.stringify({
+                        newMovements: data.newMovements,
+                        movementChanges: (data.movementChanges && typeof data.movementChanges === 'object') ? data.movementChanges : {}
+                    }));
+                    if (Array.isArray(data.customMaterials)) localStorage.setItem('zaloga_custom_materials_v1', JSON.stringify(data.customMaterials));
+                    if (data.yearState) localStorage.setItem('zaloga_year_state_v1', JSON.stringify(data.yearState));
+                    if (data.inventory) localStorage.setItem('zaloga_inventory_v1', JSON.stringify(data.inventory));
+                    refreshStockData(true);
+                    return;
+                }
                 if (data && data.state && Array.isArray(data.state.newMovements)) {
                     localStorage.setItem('zaloga_materiala_v1', JSON.stringify(data.state));
                     if (data.yearState) localStorage.setItem('zaloga_year_state_v1', JSON.stringify(data.yearState));
@@ -16163,6 +16922,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 if (fh) fh.value = modalFh;
                 runPolaPackagingCalc(false);
             }
+            if (typeof calculatePrice === 'function') calculatePrice();
         }
 
         function calculatePolaPackagingData(targetQty = null, manualCap = null, customUsePallet = null, customMode = null, overrideGsm = null) {
@@ -16504,7 +17264,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
                 inputEl.style.borderColor = '#10b981';
                 setTimeout(() => { inputEl.style.borderColor = ''; }, 1200);
             }
-            if (typeof g_editedWorkOrderHTML !== 'undefined') g_editedWorkOrderHTML = '';
+            /* ohrani ročno urejen DN; za osvežitev uporabi gumb PONASTAVI */
             
             let info = '';
             if (res.pkgMode === 'natron') {
@@ -16723,7 +17483,7 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
             if (inputEl && textEl) {
                 inputEl.value = textEl.value;
             }
-            if (typeof g_editedWorkOrderHTML !== 'undefined') g_editedWorkOrderHTML = '';
+            /* ohrani ročno urejen DN; za osvežitev uporabi gumb PONASTAVI */
             closePolaPackagingModal();
         }
 
@@ -18459,7 +19219,226 @@ function getQuoteHTML(isWord = false, canvasImage = '', isInternal = false, isAT
         }
     </script>
 
-<script src="datalist_dropdown.js"></script>
+<script src="datalist_dropdown.js">
+
+</script>
+<script>
+        // === PER-QUANTITY MARGIN SUPPORT ===
+        window.g_perQtyMargins = window.g_perQtyMargins || {};
+        window.g_currentQtyIndex = undefined;
+        window.g_lastPerQtyKey = '';
+
+        window.parsePerQtyList = function() {
+            const qEl = document.getElementById('quantity');
+            const raw = (qEl && qEl.value) ? qEl.value : '';
+            return raw.split(',').map(s => parseFloat(s.trim().replace(/\./g, ''))).filter(n => !isNaN(n) && n > 0);
+        };
+
+        window.getEffectiveMargin = function(qtyIndex) {
+            const idx = (qtyIndex !== undefined && qtyIndex !== null && !isNaN(qtyIndex)) ? Number(qtyIndex) : window.g_currentQtyIndex;
+            if (idx !== undefined && idx !== null && !isNaN(idx) && window.g_perQtyMargins) {
+                const raw = window.g_perQtyMargins[String(idx)];
+                if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+                    const parsed = parseFloat(String(raw).replace(',', '.'));
+                    if (!isNaN(parsed)) return parsed;
+                }
+            }
+            const baseEl = document.getElementById('calc-margin');
+            return baseEl ? (parseFloat(String(baseEl.value).replace(',', '.')) || 0) : 0;
+        };
+
+        window.setPerQtyMargins = function(map) {
+            window.g_perQtyMargins = (map && typeof map === 'object') ? Object.assign({}, map) : {};
+            window.g_lastPerQtyKey = '';
+            if (typeof window.renderPerQtyMarginInputs === 'function') window.renderPerQtyMarginInputs(true);
+        };
+
+        window.renderPerQtyMarginInputs = function(force) {
+            const cont = document.getElementById('per-qty-margin-container');
+            if (!cont) return;
+            const qtys = window.parsePerQtyList();
+            if (qtys.length <= 1) {
+                cont.style.display = 'none';
+                if (window.g_lastPerQtyKey !== '') {
+                    cont.innerHTML = '';
+                    window.g_lastPerQtyKey = '';
+                }
+                return;
+            }
+            const baseVal = document.getElementById('calc-margin')?.value ?? '0';
+            const key = qtys.join('|') + '::' + baseVal;
+            cont.style.display = 'block';
+            if (!force && window.g_lastPerQtyKey === key && cont.children.length > 0) return;
+            const active = document.activeElement;
+            if (!force && active && cont.contains(active)) return;
+            window.g_lastPerQtyKey = key;
+            cont.innerHTML =
+                '<div style="font-size:0.75rem; font-weight:600; color:#fbbf24; margin-bottom:4px;">Marža za vsako količino posebej (%) <span style="font-weight:400; color:#94a3b8;">(prazno = privzeta)</span></div>' +
+                '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:6px;">' +
+                qtys.map((q, idx) => {
+                    const v = (window.g_perQtyMargins && window.g_perQtyMargins[String(idx)] !== undefined) ? window.g_perQtyMargins[String(idx)] : '';
+                    const lbl = q.toLocaleString('sl-SI');
+                    return '<label style="display:flex; flex-direction:column; gap:2px; font-size:0.72rem; color:#cbd5e1; margin:0;">' +
+                        '<span>' + lbl + ' kos</span>' +
+                        '<input type="number" step="1" class="per-qty-margin-input" data-qty-idx="' + idx + '" value="' + String(v).replace(/"/g, '&quot;') + '" placeholder="' + String(baseVal).replace(/"/g, '&quot;') + '" ' +
+                        'oninput="window.g_perQtyMargins[\'' + idx + '\']=this.value;" ' +
+                        'onchange="window.g_perQtyMargins[\'' + idx + '\']=this.value; if(typeof calculatePrice===\'function\') calculatePrice();">' +
+                        '</label>';
+                }).join('') +
+                '</div>';
+        };
+
+        document.addEventListener('input', function(e) {
+            if (e.target && (e.target.id === 'quantity' || e.target.id === 'calc-margin')) {
+                window.renderPerQtyMarginInputs(false);
+            }
+        });
+        document.addEventListener('change', function(e) {
+            if (e.target && (e.target.id === 'quantity' || e.target.id === 'calc-margin')) {
+                window.renderPerQtyMarginInputs(false);
+            }
+        });
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() { window.renderPerQtyMarginInputs(true); });
+        } else {
+            setTimeout(function() { window.renderPerQtyMarginInputs(true); }, 50);
+        }
+        // === END PER-QUANTITY MARGIN SUPPORT ===
+
+        // === DN QUANTITY PICKER (MULTI-QUANTITY QUOTES) ===
+        window.g_selectedDnQtyIndex = null;
+        window.g_dnPickerBypass = false;
+
+        window.closeDnQtyPicker = function() {
+            const ov = document.getElementById('dn-qty-picker-overlay');
+            if (ov) ov.remove();
+        };
+
+        window.runDnWithSelectedQty = function(origFn, idx, qtys) {
+            const qEl = document.getElementById('quantity');
+            if (!qEl || idx < 0 || idx >= qtys.length) return;
+            const prevQtyVal = qEl.value;
+            const prevMargins = Object.assign({}, window.g_perQtyMargins || {});
+            const prevMarginBase = document.getElementById('calc-margin')?.value ?? '0';
+            const selectedMarginRaw = (prevMargins[String(idx)] !== undefined && String(prevMargins[String(idx)]).trim() !== '')
+                ? String(prevMargins[String(idx)])
+                : String(prevMarginBase);
+            const marginEl = document.getElementById('calc-margin');
+
+            // If user picked a different quantity (or saved editedWorkOrderHTML is for another qty), regenerate fresh DN
+            if (typeof g_editedWorkOrderHTML !== 'undefined' && g_editedWorkOrderHTML) {
+                const chosenNum = qtys[idx];
+                const chosenPlain = String(chosenNum);
+                const chosenFmt = chosenNum.toLocaleString('sl-SI');
+                const matchesChosen = g_editedWorkOrderHTML.includes(chosenFmt + ' kos') ||
+                    g_editedWorkOrderHTML.includes(chosenPlain + ' kos') ||
+                    g_editedWorkOrderHTML.includes(chosenFmt + ' kom') ||
+                    g_editedWorkOrderHTML.includes(chosenPlain + ' kom');
+                if ((window.g_selectedDnQtyIndex !== null && window.g_selectedDnQtyIndex !== idx) || !matchesChosen) {
+                    g_editedWorkOrderHTML = '';
+                }
+            }
+            window.g_selectedDnQtyIndex = idx;
+
+            try {
+                window.g_dnPickerBypass = true;
+                window.g_suppressBasketAutoSync = true;
+                qEl.value = String(qtys[idx]);
+                window.g_perQtyMargins = { '0': selectedMarginRaw };
+                window.g_currentQtyIndex = 0;
+                if (marginEl) marginEl.value = selectedMarginRaw;
+                if (typeof calculatePrice === 'function') calculatePrice();
+                origFn();
+            } finally {
+                qEl.value = prevQtyVal;
+                window.g_perQtyMargins = prevMargins;
+                window.g_currentQtyIndex = undefined;
+                if (marginEl) marginEl.value = prevMarginBase;
+                window.g_suppressBasketAutoSync = false;
+                window.g_dnPickerBypass = false;
+                if (typeof calculatePrice === 'function') calculatePrice();
+                if (typeof window.renderPerQtyMarginInputs === 'function') window.renderPerQtyMarginInputs(false);
+            }
+        };
+
+        window.openDnQtyPicker = function(origFn, qtys) {
+            window.closeDnQtyPicker();
+            const ov = document.createElement('div');
+            ov.id = 'dn-qty-picker-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.72);backdrop-filter:blur(4px);z-index:999999;display:flex;align-items:center;justify-content:center;padding:16px;';
+
+            const card = document.createElement('div');
+            card.style.cssText = 'background:#0f172a;border:1px solid #334155;border-radius:14px;padding:22px 24px;max-width:480px;width:100%;color:#f1f5f9;box-shadow:0 24px 48px rgba(0,0,0,0.55);font-family:system-ui,-apple-system,sans-serif;';
+
+            const title = document.createElement('div');
+            title.style.cssText = 'font-size:1.1rem;font-weight:700;margin-bottom:6px;color:#fbbf24;';
+            title.textContent = 'Katero količino je stranka naročila?';
+
+            const sub = document.createElement('div');
+            sub.style.cssText = 'font-size:0.85rem;color:#94a3b8;margin-bottom:16px;';
+            sub.textContent = 'Ponudba ostane nespremenjena. Delovni nalog se izdela samo za izbrano količino (z njeno maržo).';
+
+            const btnWrap = document.createElement('div');
+            btnWrap.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px;margin-bottom:16px;';
+
+            qtys.forEach((q, idx) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'dn-qty-picker-btn';
+                b.dataset.qtyIdx = String(idx);
+                const effM = (typeof window.getEffectiveMargin === 'function') ? window.getEffectiveMargin(idx) : 0;
+                const isLast = (window.g_selectedDnQtyIndex === idx);
+                b.style.cssText = 'padding:12px 10px;border-radius:10px;border:1px solid ' + (isLast ? '#fbbf24' : '#475569') + ';background:' + (isLast ? 'rgba(251,191,36,0.16)' : '#1e293b') + ';color:#f8fafc;cursor:pointer;font-weight:700;font-size:0.95rem;transition:all .15s;';
+                b.innerHTML = q.toLocaleString('sl-SI') + ' kos' + (effM ? '<div style="font-size:0.72rem;font-weight:500;color:#fbbf24;margin-top:2px;">marža ' + effM + '%</div>' : '');
+                b.onclick = function() {
+                    window.closeDnQtyPicker();
+                    window.runDnWithSelectedQty(origFn, idx, qtys);
+                };
+                btnWrap.appendChild(b);
+            });
+
+            const footer = document.createElement('div');
+            footer.style.cssText = 'display:flex;justify-content:flex-end;';
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.textContent = 'Prekliči';
+            cancel.style.cssText = 'padding:8px 14px;border-radius:8px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;font-size:0.85rem;';
+            cancel.onclick = window.closeDnQtyPicker;
+            footer.appendChild(cancel);
+
+            card.appendChild(title);
+            card.appendChild(sub);
+            card.appendChild(btnWrap);
+            card.appendChild(footer);
+            ov.appendChild(card);
+            ov.addEventListener('click', function(e) { if (e.target === ov) window.closeDnQtyPicker(); });
+            document.body.appendChild(ov);
+        };
+
+        function wrapDnFunctionsForPicker() {
+            ['printWorkOrder'].forEach(fnName => {
+                const orig = window[fnName];
+                if (typeof orig !== 'function' || orig._dnQtyPickerWrapped) return;
+                const wrapped = function() {
+                    if (window.g_dnPickerBypass) return orig.apply(this, arguments);
+                    const qEl = document.getElementById('quantity');
+                    const raw = (qEl && qEl.value) ? qEl.value : '';
+                    const qtys = raw.split(',').map(s => parseFloat(s.trim().replace(/\./g, ''))).filter(n => !isNaN(n) && n > 0);
+                    if (qtys.length <= 1) return orig.apply(this, arguments);
+                    window.openDnQtyPicker(orig.bind(this), qtys);
+                };
+                wrapped._dnQtyPickerWrapped = true;
+                window[fnName] = wrapped;
+            });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() { setTimeout(wrapDnFunctionsForPicker, 0); });
+        } else {
+            setTimeout(wrapDnFunctionsForPicker, 0);
+        }
+        // === END DN QUANTITY PICKER ===
+
+</script>
 </body>
 
 </html>
